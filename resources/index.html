@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en" data-ui="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Book Companion</title>
+  <link rel="stylesheet" href="vendor/pdfjs/pdf_viewer.css" />
+  <link rel="stylesheet" href="css/app.css" />
+</head>
+<body>
+  <!-- Icon sprite -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-open" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+      <symbol id="i-library" viewBox="0 0 24 24"><path d="M4 4h4v16H4zM10 4h4v16h-4zM16.5 5l3.5-1 3 15-3.5 1z"/></symbol>
+      <symbol id="i-sidebar" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM9 4v16"/></symbol>
+      <symbol id="i-panel" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM15 4v16"/></symbol>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+      <symbol id="i-fwd" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+      <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></symbol>
+      <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></symbol>
+      <symbol id="i-theme" viewBox="0 0 24 24"><path d="M4 19L10 5l6 14M6.5 14h7M17 19l2.5-6 2.5 6"/></symbol>
+      <symbol id="i-speak" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></symbol>
+      <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/></symbol>
+      <symbol id="i-ruler" viewBox="0 0 24 24"><path d="M3 9h18v6H3zM7 9v3M11 9v3M15 9v3M19 9v3"/></symbol>
+      <symbol id="i-focus" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
+      <symbol id="i-auto" viewBox="0 0 24 24"><path d="M12 4v14M6 12l6 6 6-6"/></symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></symbol>
+      <symbol id="i-translate" viewBox="0 0 24 24"><path d="M3 5h10M8 3v2M5 5c1 4 4 7 7 8M11 5c-1 4-4 7-7 8M13 21l4-9 4 9M14.5 18h5"/></symbol>
+      <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5M8 7h7"/></symbol>
+      <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></symbol>
+      <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16zM14 6l3 3"/></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+      <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
+      <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+    </defs>
+  </svg>
+
+  <div id="app" class="no-book">
+    <!-- Top toolbar -->
+    <header id="toolbar">
+      <div class="group">
+        <button class="icon" id="btn-library" title="Library (Ctrl+L)"><svg><use href="#i-library"/></svg></button>
+        <button class="icon" id="btn-open" title="Open PDF (Ctrl+O)"><svg><use href="#i-open"/></svg></button>
+        <button class="icon book-only" id="btn-sidebar" title="Contents, bookmarks & notes"><svg><use href="#i-sidebar"/></svg></button>
+        <span class="sep book-only"></span>
+        <button class="icon book-only" id="btn-back" title="Back (Alt+←)" disabled><svg><use href="#i-back"/></svg></button>
+        <button class="icon book-only" id="btn-fwd" title="Forward (Alt+→)" disabled><svg><use href="#i-fwd"/></svg></button>
+      </div>
+
+      <div class="group center book-only">
+        <span id="book-title" class="title"></span>
+        <span class="page-box">
+          <input id="page-input" type="text" inputmode="numeric" aria-label="Page number" />
+          <span id="page-count">/ 0</span>
+        </span>
+        <span class="sep"></span>
+        <button class="icon" id="btn-zoom-out" title="Zoom out (Ctrl+-)"><svg><use href="#i-minus"/></svg></button>
+        <select id="zoom-select" aria-label="Zoom">
+          <option value="page-width">Fit width</option>
+          <option value="page-fit">Fit page</option>
+          <option value="auto">Auto</option>
+          <option value="0.75">75%</option>
+          <option value="1">100%</option>
+          <option value="1.25">125%</option>
+          <option value="1.5">150%</option>
+          <option value="2">200%</option>
+          <option value="custom" hidden></option>
+        </select>
+        <button class="icon" id="btn-zoom-in" title="Zoom in (Ctrl+=)"><svg><use href="#i-plus"/></svg></button>
+      </div>
+
+      <div class="group right">
+        <div class="search book-only">
+          <svg><use href="#i-search"/></svg>
+          <input id="search-input" type="search" placeholder="Search in book (Ctrl+F)" />
+          <span id="search-count"></span>
+        </div>
+        <button class="icon book-only" id="btn-bookmark" title="Bookmark this page (Ctrl+D)"><svg><use href="#i-bookmark"/></svg></button>
+        <button class="icon book-only" id="btn-read" title="Read aloud from here"><svg><use href="#i-speak"/></svg></button>
+        <button class="icon book-only" id="btn-ruler" title="Reading ruler (R)"><svg><use href="#i-ruler"/></svg></button>
+        <button class="icon book-only" id="btn-autoscroll" title="Auto-scroll (A)"><svg><use href="#i-auto"/></svg></button>
+        <button class="icon book-only" id="btn-focus" title="Focus mode (F)"><svg><use href="#i-focus"/></svg></button>
+        <button class="icon" id="btn-theme" title="Page theme"><svg><use href="#i-theme"/></svg></button>
+        <button class="icon book-only" id="btn-panel" title="Lookup, vocabulary & stats"><svg><use href="#i-panel"/></svg></button>
+        <button class="icon" id="btn-settings" title="Settings"><svg><use href="#i-settings"/></svg></button>
+      </div>
+    </header>
+    <div id="progress-bar" class="book-only"><div></div></div>
+
+    <main id="main">
+      <!-- Left sidebar -->
+      <aside id="sidebar" class="book-only">
+        <nav class="tabs" data-tabs="sidebar">
+          <button data-tab="contents" class="active">Contents</button>
+          <button data-tab="bookmarks">Bookmarks</button>
+          <button data-tab="notes">Notes</button>
+        </nav>
+        <section data-pane="contents" class="pane active"><div id="outline"></div></section>
+        <section data-pane="bookmarks" class="pane"><div id="bookmark-list"></div></section>
+        <section data-pane="notes" class="pane">
+          <div class="pane-actions"><button id="btn-export-notes" class="small"><svg><use href="#i-download"/></svg>Export as Markdown</button></div>
+          <div id="notes-list"></div>
+        </section>
+      </aside>
+
+      <!-- Reader -->
+      <div id="reader">
+        <div id="viewerContainer" tabindex="0">
+          <div id="viewer" class="pdfViewer"></div>
+        </div>
+        <div id="dimmer"></div>
+        <div id="ruler" hidden><div class="shade top"></div><div class="shade bottom"></div></div>
+        <div id="resume-toast" hidden></div>
+        <div id="speech-bar" hidden>
+          <svg><use href="#i-speak"/></svg><span id="speech-label">Reading…</span>
+          <button id="btn-speech-stop" class="small"><svg><use href="#i-stop"/></svg>Stop</button>
+        </div>
+        <div id="autoscroll-bar" hidden>
+          <span>Auto-scroll</span>
+          <input id="autoscroll-speed" type="range" min="5" max="150" value="35" aria-label="Scroll speed" />
+          <span class="hint">Space to pause</span>
+          <button id="btn-autoscroll-stop" class="small"><svg><use href="#i-stop"/></svg>Stop</button>
+        </div>
+
+        <!-- Library / welcome screen -->
+        <section id="library">
+          <div class="library-inner">
+            <div class="hero">
+              <h1>Book Companion</h1>
+              <p>Open a PDF and pick up exactly where you left off. Select any text to translate it, look it up or hear it.</p>
+              <div class="hero-actions">
+                <button id="btn-open-big" class="primary"><svg><use href="#i-open"/></svg>Open a PDF</button>
+                <span class="muted">or drop a file anywhere</span>
+              </div>
+            </div>
+            <div id="continue"></div>
+            <h2 id="library-heading" hidden>Your library</h2>
+            <div id="book-grid"></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Right panel -->
+      <aside id="panel" class="book-only">
+        <nav class="tabs" data-tabs="panel">
+          <button data-tab="lookup" class="active">Lookup</button>
+          <button data-tab="vocab">Vocabulary</button>
+          <button data-tab="stats">Stats</button>
+        </nav>
+        <section data-pane="lookup" class="pane active"><div id="lookup">
+          <div class="empty">Select text in the book, then choose <b>Translate</b>, <b>Define</b> or <b>Wikipedia</b>. Double-click a word to select it.</div>
+        </div></section>
+        <section data-pane="vocab" class="pane">
+          <div class="pane-actions">
+            <button id="btn-export-vocab" class="small"><svg><use href="#i-download"/></svg>Export for Anki (CSV)</button>
+            <button id="btn-review" class="small">Review cards</button>
+          </div>
+          <div id="vocab-list"></div>
+        </section>
+        <section data-pane="stats" class="pane"><div id="stats"></div></section>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Floating selection toolbar -->
+  <div id="selection-bar" hidden>
+    <button data-act="translate"><svg><use href="#i-translate"/></svg>Translate</button>
+    <button data-act="define"><svg><use href="#i-book"/></svg>Define</button>
+    <button data-act="wiki"><svg><use href="#i-globe"/></svg>Wikipedia</button>
+    <button data-act="speak"><svg><use href="#i-speak"/></svg></button>
+    <button data-act="highlight" title="Highlight"><svg><use href="#i-pen"/></svg></button>
+    <button data-act="copy" title="Copy"><svg><use href="#i-copy"/></svg></button>
+  </div>
+
+  <!-- Theme popover -->
+  <div id="theme-pop" class="popover" hidden>
+    <div class="pop-title">Page theme</div>
+    <div id="theme-swatches"></div>
+    <label class="slider-row">
+      <span>☼</span>
+      <input id="brightness" type="range" min="40" max="100" aria-label="Brightness" />
+      <span class="big">☀</span>
+    </label>
+    <p class="muted small-text">Themes recolor text and drawings. Photos keep their colors.</p>
+  </div>
+
+  <!-- Settings dialog -->
+  <dialog id="settings-dialog">
+    <form method="dialog" id="settings-form">
+      <h2>Settings</h2>
+      <fieldset>
+        <legend>Languages</legend>
+        <label>Book language <select name="bookLanguage"></select></label>
+        <label>Translate into <select name="targetLanguage"></select></label>
+      </fieldset>
+      <fieldset>
+        <legend>Translation service</legend>
+        <label><input type="radio" name="translator" value="mymemory" /> MyMemory (free, no account)</label>
+        <label class="indent">Email for a bigger free quota (optional) <input name="myMemoryEmail" type="email" placeholder="you@example.com" /></label>
+        <label><input type="radio" name="translator" value="libre" /> LibreTranslate (your own or a hosted server)</label>
+        <label class="indent">Server URL <input name="libreUrl" type="url" placeholder="https://libretranslate.example.com" /></label>
+        <label class="indent">API key (if the server needs one) <input name="libreKey" type="password" autocomplete="off" /></label>
+        <p class="muted small-text">Only text you choose to translate is sent to the service.</p>
+      </fieldset>
+      <fieldset>
+        <legend>Read aloud</legend>
+        <label>Voice <select name="voice"></select></label>
+        <label>Speed <input name="rate" type="range" min="0.6" max="1.8" step="0.1" /></label>
+      </fieldset>
+      <fieldset>
+        <legend>Reading goal</legend>
+        <label>Minutes per day <input name="dailyGoalMinutes" type="number" min="1" max="600" /></label>
+      </fieldset>
+      <div class="dialog-actions">
+        <button value="cancel" formnovalidate>Cancel</button>
+        <button value="save" class="primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Note editor -->
+  <dialog id="note-dialog">
+    <form method="dialog">
+      <h2>Note</h2>
+      <blockquote id="note-quote"></blockquote>
+      <div id="note-colors"></div>
+      <textarea id="note-text" rows="5" placeholder="Write a note…"></textarea>
+      <div class="dialog-actions">
+        <button value="delete" class="danger">Delete highlight</button>
+        <span class="spacer"></span>
+        <button value="cancel">Cancel</button>
+        <button value="save" class="primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Flashcard review -->
+  <dialog id="review-dialog">
+    <div class="card" id="review-card"></div>
+    <div class="dialog-actions">
+      <button id="review-close">Close</button>
+      <span class="spacer"></span>
+      <button id="review-again">Again</button>
+      <button id="review-reveal" class="primary">Show answer</button>
+      <button id="review-good" class="primary" hidden>Got it</button>
+    </div>
+  </dialog>
+
+  <input id="file-input" type="file" accept="application/pdf,.pdf" hidden />
+  <div id="toast" hidden></div>
+
+  <script src="/__neutralino_globals.js"></script>
+  <script src="js/neutralino.js"></script>
+  <script src="js/native.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

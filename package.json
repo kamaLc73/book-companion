@@ -1,0 +1,18 @@
+{
+  "name": "book-companion",
+  "version": "0.1.0",
+  "scripts": {
+    "setup": "node scripts/copy-vendor.mjs",
+    "postinstall": "node scripts/copy-vendor.mjs && neu update",
+    "start": "neu run",
+    "build": "neu build --release",
+    "web": "npx --yes http-server resources -p 5180 -c-1"
+  },
+  "license": "UNLICENSED",
+  "description": "Lightweight desktop PDF book reader with translation, dictionary and reading tools",
+  "devDependencies": {
+    "@neutralinojs/neu": "^11.8.0",
+    "pdfjs-dist": "^6.5.438"
+  },
+  "private": true
+}
