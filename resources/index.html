@@ -77,8 +77,8 @@
     <header id="toolbar">
       <!-- Left: find your way (menu, library, contents, search, bookmarks) -->
       <div class="group left">
-        <button class="icon" id="btn-library" title="Library (Ctrl+L)"><svg><use href="#i-library"/></svg></button>
         <button class="icon book-only" id="btn-sidebar" title="Contents, bookmarks &amp; notes"><svg><use href="#i-sidebar"/></svg></button>
+        <button class="icon" id="btn-library" title="Library (Ctrl+L)"><svg><use href="#i-library"/></svg></button>
         <button class="icon" id="btn-more" title="More"><svg><use href="#i-more"/></svg></button>
         <button class="icon book-only" id="btn-back" title="Back to where you were (Alt+←)" hidden><svg><use href="#i-undo"/></svg></button>
         <button class="icon book-only" id="btn-fwd" title="Forward again (Alt+→)" hidden><svg><use href="#i-redo"/></svg></button>
@@ -280,6 +280,7 @@
           <div class="pane-actions">
             <button id="btn-review" class="small">Review</button>
             <button id="btn-export-vocab" class="small">Export for Anki…</button>
+            <label class="check small-text auto-save" title="Words you translate or define are added here by themselves"><input type="checkbox" id="auto-save-words" /> Save looked-up words</label>
           </div>
           <div id="vocab-list"></div>
         </section>
@@ -309,7 +310,9 @@
           <div id="sum-actions" class="pane-actions" hidden>
             <button id="sum-copy" class="small">Copy</button>
             <button id="sum-note" class="small">Save as note</button>
+            <button id="sum-redo" class="small" title="Ask the AI again for a new summary" hidden>Redo</button>
           </div>
+          <div id="sum-saved"></div>
           <p class="muted small-text sum-foot"><span id="sum-ai"></span> <button type="button" class="link" id="sum-settings">AI settings…</button></p>
         </section>
       </aside>
@@ -380,6 +383,7 @@
         <legend>Languages</legend>
         <label>Book language <select name="bookLanguage"></select></label>
         <label>Translate into <select name="targetLanguage"></select></label>
+        <label class="check"><input type="checkbox" name="autoSaveWords" /> Save words I translate or define to Words automatically</label>
       </fieldset>
       <fieldset>
         <legend>Translation service</legend>

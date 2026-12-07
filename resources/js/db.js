@@ -1,6 +1,6 @@
 // Tiny IndexedDB wrapper. Everything is stored locally on this computer.
 const DB_NAME = "book-companion";
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 
 let dbPromise = null;
 
@@ -22,6 +22,8 @@ function open() {
         db.createObjectStore("ink", { keyPath: "id" }).createIndex("bookId", "bookId");
         db.createObjectStore("stickies", { keyPath: "id" }).createIndex("bookId", "bookId");
       }
+      // v4: AI summaries already made, so the same one is never asked for twice.
+      if (e.oldVersion < 4) db.createObjectStore("summaries", { keyPath: "id" }).createIndex("bookId", "bookId");
     };
     req.onsuccess = () => {
       clearTimeout(timer);
@@ -106,6 +108,7 @@ const defaults = {
   aiModel: "",
   aiLanguage: "target", // "target" (Translate into), "book", or a language code
   aiLength: "medium",
+  autoSaveWords: true, // words you translate or define go to Words by themselves
   suggestBooks: true, // offer books found on the Desktop and in Downloads
   suggestDismissed: [], // "name|size" of files you said are not books
   libraryShelf: "all", // all, reading, finished, or "shelf:<name>"

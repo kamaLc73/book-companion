@@ -256,8 +256,10 @@ kbd { font: 11px/1 var(--font); color: var(--muted); border: 1px solid var(--bor
 .speak-layer { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
 .speak-layer div { position: absolute; background: color-mix(in srgb, var(--accent) 22%, transparent); border-bottom: 2px solid var(--accent); }
 
-/* Where you stopped last time: a short bar in the page margin, removed after a few seconds */
-.resume-marker { position: absolute; width: 3px; height: 1.4em; background: var(--accent); z-index: 4; pointer-events: none; }
+/* Where you stopped last time: a line across the page with a label, gone after a few seconds */
+.resume-marker { position: absolute; height: 0; border-top: 2px solid var(--accent); z-index: 6; pointer-events: none; animation: resume-marker 8s ease forwards; }
+.resume-marker span { position: absolute; left: 8px; top: 4px; background: var(--accent); color: #fff; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+@keyframes resume-marker { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
 .read-marker { position: absolute; left: -8px; width: 3px; background: var(--accent); z-index: 4; pointer-events: none; }
 
 #ruler { position: absolute; inset: 0; pointer-events: none; }
@@ -419,8 +421,8 @@ dialog.wide { width: min(640px, 94vw); }
 .segmented button.active { background: var(--sel); color: var(--text); font-weight: 600; }
 .popover > p { margin: 0; }
 
-.popover.menu { width: 240px; padding: 4px; }
-.menu button { width: 100%; border: none; background: transparent; justify-content: flex-start; padding: 0 10px; min-height: 28px; border-radius: 2px; gap: 8px; }
+.popover.menu { width: max-content; min-width: 240px; padding: 4px; }
+.menu button { width: 100%; border: none; background: transparent; justify-content: flex-start; text-align: left; white-space: nowrap; padding: 0 10px; min-height: 28px; border-radius: 2px; gap: 8px; }
 .menu button svg { display: none; }
 .menu button:hover { background: var(--surface-2); }
 .menu button.on::before { content: "✓"; position: absolute; left: 0; width: 20px; text-align: center; }
@@ -490,3 +492,17 @@ table.keys td:first-child { white-space: nowrap; width: 46%; }
 .sum-foot { margin-top: 14px; }
 #ai-settings .button-row { display: flex; align-items: center; gap: 8px; }
 #ai-settings.off .ai-fields { display: none; }
+
+/* Translations into several languages */
+.tr-row { margin-top: 8px; }
+.tr-lang { font-size: 11px; font-weight: 600; letter-spacing: .03em; color: var(--muted); display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }
+.tr-tools { margin-left: auto; display: flex; gap: 10px; }
+.tr-tools button.link { font-size: 11px; font-weight: 400; }
+.card .result[dir="rtl"] { text-align: right; font-size: 15px; }
+.tr-inline { margin: 2px 0 6px; }
+.tr-inline .tr-row { margin-top: 4px; }
+
+#vocab .auto-save, .pane-actions .auto-save { margin-left: auto; display: flex; align-items: center; gap: 4px; color: var(--muted); }
+
+#sum-saved { margin-top: 14px; }
+#sum-saved .list-item.current strong { color: var(--accent); }

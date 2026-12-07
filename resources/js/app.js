@@ -460,18 +460,22 @@ eventBus.on("pagesinit", () => {
 });
 
 function showResumeMarker(loc) {
-  const pv = viewer.getPageView(loc.pageNumber - 1);
-  if (!pv) return;
-  const y = loc.top == null ? 0 : pv.viewport.convertToViewportPoint(loc.left ?? 0, loc.top)[1];
-  // Lives in the scrolling viewer (not the page) so page re-renders don't wipe it.
-  // Measured on screen so it also works when pages sit side by side.
-  const box = container.getBoundingClientRect();
-  const r = pv.div.getBoundingClientRect();
-  const top = r.top - box.top + pv.div.clientTop + Math.max(0, y + 2);
-  const left = r.left - box.left + container.scrollLeft - 8;
-  const marker = h("div", { class: "resume-marker", title: "Where you stopped", style: `top:${top + container.scrollTop}px;left:${left}px` });
-  container.append(marker);
-  setTimeout(() => marker.remove(), 4000);
+  // Wait for the jump to the saved place to finish, then measure where the line goes.
+  setTimeout(() => {
+    $$(".resume-marker", container).forEach((m) => m.remove());
+    const pv = viewer.getPageView(loc.pageNumber - 1);
+    if (!pv?.div.offsetWidth) return;
+    const y = loc.top == null ? 0 : pv.viewport.convertToViewportPoint(loc.left ?? 0, loc.top)[1];
+    // Lives in the scrolling viewer (not the page) so page re-renders don't wipe it.
+    // Measured on screen so it also works when pages sit side by side.
+    const box = container.getBoundingClientRect();
+    const r = pv.div.getBoundingClientRect();
+    const top = r.top - box.top + container.scrollTop + pv.div.clientTop + Math.max(0, Math.min(r.height - 4, y + 2));
+    const left = r.left - box.left + container.scrollLeft;
+    const marker = h("div", { class: "resume-marker", style: `top:${top}px;left:${left}px;width:${r.width}px` }, h("span", {}, "You stopped here"));
+    container.append(marker);
+    setTimeout(() => marker.remove(), 8000);
+  }, 350);
 }
 
 let saveTimer;
@@ -1065,7 +1069,7 @@ function lookupCard(kind, quote) {
     done(...nodes) {
       body.className = "";
       body.textContent = "";
-      body.append(...nodes);
+      body.append(...nodes.flat().filter((n) => n != null && n !== false));
     },
     fail(err) {
       body.className = "error";
@@ -1074,23 +1078,84 @@ function lookupCard(kind, quote) {
   };
 }
 
-async function lookupTranslate(sel) {
-  const card = lookupCard(`Translation, ${languageName(settings.targetLanguage)}`, sel.text);
-  try {
-    const out = await translate(sel.text);
-    const short = sel.text.split(" ").length <= 4;
-    card.done(
-      h("div", { class: "result" }, out),
-      h(
-        "div",
-        { class: "actions" },
-        h("button", { class: "small", onclick: () => navigator.clipboard.writeText(out).then(() => toast("Copied")) }, "Copy"),
-        h("button", { class: "small", onclick: () => speakText(out, settings.targetLanguage) }, "Listen"),
-        short
-          ? h("button", { class: "small", onclick: () => saveVocab({ word: sel.text, translation: out, sel }) }, "Save word")
-          : null,
+// The book's language: the one chosen in Settings, or (Detect automatically) guessed from
+// the book's own words, once per book.
+const STOPWORDS = {
+  en: "the and of to is was that with he she it you his her for not are have this but they".split(" "),
+  fr: "le la les des est et une un que qui dans pas il elle je vous du au ne se sur avec pour son sa ses".split(" "),
+  es: "el la los las y que de en un una es por con no se su lo como para pero".split(" "),
+  de: "der die das und ist nicht ein eine ich sie zu mit den dem sich auf auch es".split(" "),
+  it: "il la che di e un una non per sono è gli le del della si mi ma".split(" "),
+  pt: "o a os as que de não um uma é com para se do da em mas ele ela".split(" "),
+};
+function guessLanguage(text) {
+  const letters = text.match(/\p{L}/gu) || [];
+  if (letters.length < 20) return null;
+  const arabic = (text.match(/[\u0600-\u06FF]/g) || []).length;
+  if (arabic / letters.length > 0.3) return "ar";
+  const words = (text.toLowerCase().match(/\p{L}+/gu) || []).slice(0, 2000);
+  if (words.length < 25) return null;
+  const sets = Object.fromEntries(Object.entries(STOPWORDS).map(([k, v]) => [k, new Set(v)]));
+  const score = Object.fromEntries(Object.keys(sets).map((k) => [k, 0]));
+  for (const w of words) for (const k in sets) if (sets[k].has(w)) score[k]++;
+  const [best, second] = Object.entries(score).sort((x, y) => y[1] - x[1]);
+  return best[1] >= words.length * 0.08 && best[1] >= second[1] * 1.5 ? best[0] : null;
+}
+async function bookLanguage(sel) {
+  if (settings.bookLanguage && settings.bookLanguage !== "auto") return settings.bookLanguage;
+  const book = state.book;
+  if (book?.lang) return book.lang;
+  const n = sel?.page || viewer.currentPageNumber || 1;
+  let text = "";
+  for (const p of [n, n + 1, n - 1, n + 2]) if (p >= 1 && p <= state.pdf.numPages) text += " " + (await getPageText(p).catch(() => ""));
+  const lang = guessLanguage(text) || guessLanguage(sel?.text || "");
+  if (lang && book) {
+    book.lang = lang;
+    saveNow();
+  }
+  return lang || "en";
+}
+// Translations always go into Arabic, French and English (leaving out the book's own language).
+const LOOKUP_LANGS = ["ar", "fr", "en"];
+const lookupTargets = (source) => LOOKUP_LANGS.filter((l) => l !== source);
+async function translateAll(text, source) {
+  return Promise.all(
+    lookupTargets(source).map((target) =>
+      translate(text, { source, target }).then(
+        (out) => ({ target, out }),
+        (e) => ({ target, error: e.message || String(e) }),
       ),
+    ),
+  );
+}
+function translationRows(list) {
+  return list.map(({ target, out, error }) =>
+    h("div", { class: "tr-row" },
+      h("div", { class: "tr-lang" }, languageName(target),
+        out ? h("span", { class: "tr-tools" },
+          h("button", { class: "link", onclick: () => navigator.clipboard.writeText(out).then(() => toast("Copied")) }, "Copy"),
+          h("button", { class: "link", onclick: () => speakText(out, target) }, "Listen")) : null),
+      error
+        ? h("div", { class: "error small-text" }, error)
+        : h("div", { class: "result", lang: target, dir: target === "ar" ? "rtl" : "auto" }, out)));
+}
+const joinTranslations = (list) => list.filter((t) => t.out).map((t) => `${t.target}: ${t.out}`).join(" · ");
+
+async function lookupTranslate(sel) {
+  const card = lookupCard("Translation", sel.text);
+  try {
+    const source = await bookLanguage(sel);
+    const list = await translateAll(sel.text, source);
+    if (list.every((t) => t.error)) throw new Error(list[0].error);
+    const short = sel.text.split(" ").length <= 4;
+    const save = () => saveVocab({ word: sel.text, translation: joinTranslations(list), sel });
+    const saveBtn = h("button", { class: "small", onclick: () => save().then(() => markSaved(saveBtn)) }, "Save word");
+    card.done(
+      h("div", { class: "muted small-text" }, `From ${languageName(source)}`),
+      ...translationRows(list),
+      short ? h("div", { class: "actions" }, saveBtn) : null,
     );
+    if (short && settings.autoSaveWords) save().then(() => markSaved(saveBtn));
   } catch (e) {
     card.fail(e);
   }
@@ -1099,11 +1164,15 @@ async function lookupTranslate(sel) {
 async function lookupDefine(sel) {
   const card = lookupCard("Dictionary", null);
   try {
-    const d = await define(sel.text, bookLang());
+    const source = await bookLanguage(sel);
+    const [d, list] = await Promise.all([define(sel.text, source), translateAll(sel.text.trim().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ""), source)]);
     const firstDef = d.meanings[0]?.definitions[0]?.text || "";
     const audio = d.audio ? new Audio(d.audio) : null;
+    const save = () => saveVocab({ word: d.word, definition: firstDef, translation: joinTranslations(list), sel });
+    const saveBtn = h("button", { class: "small", onclick: () => save().then(() => markSaved(saveBtn)) }, "Save word");
     card.done(
       h("h3", {}, d.word, d.phonetic ? h("span", { class: "muted", style: "font-weight:400;font-size:14px" }, d.phonetic) : null),
+      h("div", { class: "tr-inline" }, ...translationRows(list)),
       ...d.meanings.map((m) => [
         h("div", { class: "pos" }, m.partOfSpeech || ""),
         h("ol", {}, m.definitions.map((df) => h("li", {}, df.text, df.example ? h("div", { class: "example" }, `“${df.example}”`) : null))),
@@ -1112,12 +1181,12 @@ async function lookupDefine(sel) {
       h(
         "div",
         { class: "actions" },
-        h("button", { class: "small", onclick: () => saveVocab({ word: d.word, definition: firstDef, sel }) }, "Save word"),
-        h("button", { class: "small", onclick: () => (audio ? audio.play() : speakText(d.word, bookLang())) }, "Pronounce"),
-        h("button", { class: "small", onclick: () => lookupTranslate({ ...sel, text: d.word }) }, "Translate"),
+        saveBtn,
+        h("button", { class: "small", onclick: () => (audio ? audio.play() : speakText(d.word, source)) }, "Pronounce"),
       ),
       h("div", { class: "muted small-text", style: "margin-top:8px" }, `Source: ${d.source}`),
     );
+    if (settings.autoSaveWords) save().then(() => markSaved(saveBtn));
   } catch (e) {
     card.fail(e);
   }
@@ -1142,7 +1211,26 @@ async function lookupWiki(sel) {
 // ---------------------------------------------------------------------------
 // Vocabulary & flashcards
 // ---------------------------------------------------------------------------
+function markSaved(btn) {
+  btn.textContent = "Saved ✓";
+  btn.disabled = true;
+  btn.title = "In your Words list";
+}
 async function saveVocab({ word, definition = "", translation = "", sel }) {
+  word = word.trim().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+  if (!word) return;
+  const key = word.toLowerCase();
+  const same = (await db.all("vocab")).find((v) => v.bookId === state.book.id && v.word.toLowerCase() === key);
+  if (same) {
+    let changed = false;
+    if (definition && !same.definition) (same.definition = definition), (changed = true);
+    if (translation && !same.translation) (same.translation = translation), (changed = true);
+    if (changed) {
+      await db.put("vocab", same);
+      renderVocab();
+    }
+    return;
+  }
   const entry = {
     id: uid(),
     bookId: state.book.id,
@@ -1157,11 +1245,14 @@ async function saveVocab({ word, definition = "", translation = "", sel }) {
     interval: 0,
   };
   await db.put("vocab", entry);
-  toast(`“${word}” saved to vocabulary`);
+  toast(`“${word}” saved to Words`);
   renderVocab();
-  if (!translation && settings.bookLanguage !== settings.targetLanguage) {
-    translate(word)
-      .then(async (t) => {
+  if (!translation) {
+    bookLanguage(sel)
+      .then((source) => translateAll(word, source))
+      .then(async (list) => {
+        const t = joinTranslations(list);
+        if (!t) return;
         entry.translation = t;
         await db.put("vocab", entry);
         renderVocab();
@@ -1170,7 +1261,9 @@ async function saveVocab({ word, definition = "", translation = "", sel }) {
   }
 }
 
+$("#auto-save-words").addEventListener("change", (e) => saveSettings({ autoSaveWords: e.target.checked }));
 async function renderVocab() {
+  $("#auto-save-words").checked = settings.autoSaveWords !== false;
   const el = $("#vocab-list");
   const items = (await db.all("vocab")).sort((a, b) => b.createdAt - a.createdAt);
   el.textContent = "";
@@ -3751,7 +3844,7 @@ async function removeBook(id) {
     await closeCurrent();
     app.classList.add("no-book");
   }
-  for (const store of ["highlights", "bookmarks", "ocr", "ink", "stickies"]) for (const x of await db.byBook(store, id)) await db.delete(store, x.id);
+  for (const store of ["highlights", "bookmarks", "ocr", "ink", "stickies", "summaries"]) for (const x of await db.byBook(store, id)) await db.delete(store, x.id);
   await db.delete("texts", id);
   fullText.cache.delete(id);
   await db.delete("files", id);
@@ -3913,7 +4006,7 @@ $("#ai-test").onclick = async () => {
 };
 
 // --- Summary panel ---
-const summary = { run: null, text: "", key: "", cache: new Map(), page: 1 };
+const summary = { run: null, text: "", current: null, page: 1 };
 function showSummaryPane() {
   const cfg = aiConfig(settings);
   $("#sum-ai").textContent = cfg ? `AI: ${cfg.name}${cfg.model ? ` · ${cfg.model}` : ""}` : "No AI chosen yet.";
@@ -3928,6 +4021,7 @@ function showSummaryPane() {
     $("#sum-to").value = Math.min(state.pdf.numPages, n + 9);
   }
   $("#sum-range").hidden = what.value !== "pages";
+  renderSavedSummaries();
   if (!cfg && !summary.text) {
     $("#sum-status").textContent = "Choose an AI in Settings: one on this computer (Ollama, LM Studio) or an online one with an API key.";
     $("#sum-status").className = "muted small-text";
@@ -3989,43 +4083,77 @@ function showSummary(text, head) {
   $(".sum-head", out).textContent = head;
   $("#sum-actions").hidden = !text;
 }
-async function runSummary(kind = $("#sum-what").value) {
+// Summaries already made are kept with the book: asking again shows the saved one
+// (no new call to the AI) unless you choose Redo.
+const textHash = (t) => {
+  let x = 0x811c9dc5;
+  for (let i = 0; i < t.length; i++) x = Math.imul(x ^ t.charCodeAt(i), 0x01000193);
+  return (x >>> 0).toString(36);
+};
+const fmtDate = (ms) => new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+const LENGTH_NAMES = { short: "Short", medium: "Medium", detailed: "Detailed" };
+
+function showSavedSummary(row, note) {
+  summary.current = row;
+  summary.page = row.first || row.page || viewer.currentPageNumber;
+  showSummary(row.text, row.head);
+  setSummaryStatus(note || `Saved summary · ${LENGTH_NAMES[row.length] || row.length} · ${row.model || "AI"} · ${fmtDate(row.createdAt)}`);
+  $("#sum-redo").hidden = false;
+}
+
+async function runSummary(kind = $("#sum-what").value, redo = false) {
   if (!state.pdf) return;
   if (summary.run) summary.run.abort();
-  const cfg = aiConfig(settings);
-  if (!cfg) {
-    setSummaryStatus("Choose an AI in Settings first.", "bad");
-    return;
-  }
   const ctl = (summary.run = new AbortController());
   const length = $("#sum-length").value;
   $("#sum-go").disabled = true;
   $("#sum-stop").hidden = false;
+  $("#sum-redo").hidden = true;
   try {
     const target = await summaryTarget(kind);
     if (ctl.signal.aborted) return;
     const language = englishName(aiLanguageCode());
-    const key = `${state.book.id}|${target.first || "sel:" + target.text.length + ":" + target.text.slice(0, 40)}|${target.last || ""}|${length}|${language}|${cfg.id}:${cfg.model}`;
+    const book = state.book;
+    const where = target.first ? `${target.first}-${target.last}` : `sel:${textHash(target.text)}`;
+    const id = `${book.id}|${where}|${length}|${language}`;
     const head = `${target.what[0].toUpperCase()}${target.what.slice(1)}${target.first && target.first !== target.last && !target.what.startsWith("pages") ? ` (pages ${target.first}–${target.last})` : ""}`;
     summary.page = target.first || summary.selection?.page || viewer.currentPageNumber;
-    if (summary.cache.has(key)) {
-      showSummary(summary.cache.get(key), head);
-      setSummaryStatus("");
+    const saved = redo ? null : await db.get("summaries", id);
+    if (saved) {
+      showSavedSummary(saved);
       return;
     }
+    const cfg = aiConfig(settings);
+    if (!cfg) throw new Error("Choose an AI in Settings first.");
     const words = target.text.split(/\s+/).length;
     const t0 = performance.now();
     setSummaryStatus(`Asking ${cfg.name.replace(/ \(.*/, "")}… (${words.toLocaleString()} words)`);
     const text = await summarize(
       cfg,
-      { text: target.text, what: target.what, book: displayName(state.book), language, length },
+      { text: target.text, what: target.what, book: displayName(book), language, length },
       aiOpts(ctl.signal, (secs) => setSummaryStatus(`The service's per-minute limit was reached: waiting ${secs} s, then going on…`)),
       (done, total) => total > 1 && setSummaryStatus(done < total - 1 ? `Summarizing part ${done + 1} of ${total - 1}…` : "Putting the parts together…"),
     );
     if (ctl.signal.aborted) return;
-    summary.cache.set(key, text);
-    showSummary(text, head);
-    setSummaryStatus(`Done in ${((performance.now() - t0) / 1000).toFixed(0)} s. The AI can make mistakes.`);
+    const row = {
+      id,
+      bookId: book.id,
+      kind,
+      first: target.first || null,
+      last: target.last || null,
+      page: summary.page,
+      head,
+      quote: target.first ? "" : target.text.slice(0, 160),
+      length,
+      language,
+      model: cfg.model,
+      provider: cfg.id,
+      text,
+      createdAt: Date.now(),
+    };
+    await db.put("summaries", row);
+    showSavedSummary(row, `Done in ${((performance.now() - t0) / 1000).toFixed(0)} s and saved with the book. The AI can make mistakes.`);
+    renderSavedSummaries();
   } catch (e) {
     if (!ctl.signal.aborted) setSummaryStatus(e.message || String(e), "bad");
   } finally {
@@ -4036,6 +4164,55 @@ async function runSummary(kind = $("#sum-what").value) {
     }
   }
 }
+
+// The book's saved summaries, newest first: click one to read it again.
+async function renderSavedSummaries() {
+  const el = $("#sum-saved");
+  if (!state.book) return void (el.textContent = "");
+  const rows = (await db.byBook("summaries", state.book.id)).sort((a, b) => b.createdAt - a.createdAt);
+  el.textContent = "";
+  if (!rows.length) return;
+  el.append(
+    h("div", { class: "section-title" }, `Saved summaries (${rows.length})`),
+    ...rows.map((r) =>
+      h("div", { class: `list-item${summary.current?.id === r.id ? " current" : ""}`, title: r.quote || "", onclick: () => (showSavedSummary(r), renderSavedSummaries()) },
+        h("div", { class: "row" },
+          h("strong", {}, r.head),
+          h("span", { class: "tools" }, h("button", {
+            class: "icon",
+            title: "Delete this summary",
+            onclick: async (e) => {
+              e.stopPropagation();
+              await db.delete("summaries", r.id);
+              if (summary.current?.id === r.id) resetSummaryOutput();
+              renderSavedSummaries();
+            },
+          }, icon("trash")))),
+        h("div", { class: "page" }, `${LENGTH_NAMES[r.length] || r.length} · ${r.language} · ${fmtDate(r.createdAt)}`)),
+    ),
+  );
+}
+function resetSummaryOutput() {
+  summary.current = null;
+  summary.text = "";
+  $("#sum-out").textContent = "";
+  $("#sum-actions").hidden = true;
+  $("#sum-redo").hidden = true;
+  setSummaryStatus("");
+}
+$("#sum-redo").onclick = () => {
+  const r = summary.current;
+  if (!r) return;
+  if (r.kind === "selection" && !summary.selection) return setSummaryStatus("Select the passage again to redo its summary.", "bad");
+  if (r.first) {
+    $("#sum-what").value = "pages";
+    $("#sum-from").value = r.first;
+    $("#sum-to").value = r.last;
+    $("#sum-range").hidden = false;
+  }
+  $("#sum-length").value = r.length;
+  runSummary(r.first ? "pages" : "selection", true);
+};
 $("#sum-form").addEventListener("submit", (e) => {
   e.preventDefault();
   runSummary();
@@ -4058,11 +4235,9 @@ $("#sum-note").onclick = async () => {
 function resetSummary() {
   summary.run?.abort();
   summary.selection = null;
-  summary.text = "";
-  $("#sum-out").textContent = "";
-  $("#sum-actions").hidden = true;
+  resetSummaryOutput();
   $("#sum-from").value = $("#sum-to").value = "";
-  setSummaryStatus("");
+  $("#sum-saved").textContent = "";
 }
 function summarizeSelection(sel) {
   summary.selection = { text: sel.text, page: sel.page };
@@ -4093,6 +4268,7 @@ function fillSettingsForm() {
   f.autoBackup.checked = !!settings.autoBackup;
   f.suggestBooks.checked = settings.suggestBooks !== false;
   f.browser.value = settings.browser || "default";
+  f.autoSaveWords.checked = settings.autoSaveWords !== false;
   fillAiSettings(f);
   f.autoBackupKeep.value = String(settings.autoBackupKeep || 5);
   showAutoBackupStatus();
@@ -4122,6 +4298,7 @@ function saveSettingsForm() {
     autoBackup: f.autoBackup.checked,
     suggestBooks: f.suggestBooks.checked,
     browser: f.browser.value,
+    autoSaveWords: f.autoSaveWords.checked,
     ...aiSettingsFromForm(f),
     autoBackupKeep: +f.autoBackupKeep.value || 5,
   });
@@ -4809,7 +4986,7 @@ function openOcr() {
 // ---------------------------------------------------------------------------
 // Backup & restore: one .zip with the PDFs and everything else (data.json)
 // ---------------------------------------------------------------------------
-const STORES = ["books", "highlights", "bookmarks", "vocab", "stats", "ocr", "ink", "stickies"];
+const STORES = ["books", "highlights", "bookmarks", "vocab", "stats", "ocr", "ink", "stickies", "summaries"];
 
 function toBase64(bytes) {
   let bin = "";
