@@ -7,7 +7,7 @@ import { closeCurrent, readStoredPdf, saveNow } from "./app.js";
 // ---------------------------------------------------------------------------
 // Backup & restore: one .zip with the PDFs and everything else (data.json)
 // ---------------------------------------------------------------------------
-const STORES = ["books", "highlights", "bookmarks", "vocab", "stats", "ocr", "ink", "stickies", "summaries"];
+const STORES = ["books", "highlights", "bookmarks", "vocab", "stats", "ocr", "ink", "stickies", "summaries", "known"];
 
 export function toBase64(bytes) {
   let bin = "";

@@ -1,5 +1,5 @@
 import { saveSettings, settings } from "./db.js";
-import { $, bookLang, bookOpen, container, currentPage, eventBus, goToPage, h, pageCount, state, toast, viewer, $$ } from "./core.js";
+import { $, bookLang, bookOpen, container, currentPage, eventBus, goToPage, h, pageCount, placeName, state, toast, viewer, $$ } from "./core.js";
 import { flowBox } from "./reflow.js";
 import { getPageText, hideSelectionBar, isFlip } from "./app.js";
 
@@ -46,9 +46,51 @@ function utter(text, lang) {
   });
 }
 
+// Voices come in a moment after the app starts: wait for them (a second at most).
+async function voicesReady() {
+  if (speechSynthesis.getVoices().length) return;
+  await new Promise((r) => {
+    speechSynthesis.addEventListener("voiceschanged", r, { once: true });
+    setTimeout(r, 1000);
+  });
+}
+
+// A language Windows has no voice for (Arabic, often): an online voice reads it instead.
+let onlineAudio = null;
+function speakOnline(text, lang) {
+  const parts = [];
+  for (let s of sentences(text)) {
+    while (s.length > 180) {
+      const cut = s.lastIndexOf(" ", 180) > 0 ? s.lastIndexOf(" ", 180) : 180;
+      parts.push(s.slice(0, cut));
+      s = s.slice(cut).trim();
+    }
+    if (s) parts.push(s);
+  }
+  const token = ++speech.token;
+  let i = 0;
+  const next = () => {
+    if (token !== speech.token || i >= parts.length) return;
+    const a = (onlineAudio = new Audio(`https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${encodeURIComponent(lang)}&q=${encodeURIComponent(parts[i++])}`));
+    a.playbackRate = settings.rate || 1;
+    a.onended = next;
+    a.play().catch(() => {
+      let name = lang;
+      try {
+        name = new Intl.DisplayNames(["en"], { type: "language" }).of(lang) || lang;
+      } catch {}
+      toast(`Windows has no ${name} voice, and the online voice could not be reached. Add a voice in Windows Settings › Time & language › Speech.`, 7000);
+    });
+  };
+  next();
+}
+
 // Read a piece of text (selection, translation, a word).
-export function speakText(text, lang) {
+export async function speakText(text, lang) {
   stopSpeech();
+  lang = String(lang || "en").slice(0, 2).toLowerCase();
+  await voicesReady();
+  if (!pickVoice(lang)) return speakOnline(text, lang);
   Object.assign(speech, { reading: true, mode: "text", page: 0, list: sentences(text), index: 0, lang });
   openSpeechBar();
   runSpeech();
@@ -100,14 +142,21 @@ async function runSpeech() {
   speech.paused = false;
   while (token === speech.token) {
     if (speech.index >= speech.list.length) {
-      if (speech.mode === "text" || speech.page >= pageCount() || (speech.stopPage && speech.page >= speech.stopPage)) return stopSpeech();
+      if (speech.stopPage && speech.page >= speech.stopPage) {
+        stopSpeech();
+        return toast(`☾ Sleep timer: stopped at the end of the ${$("#sp-sleep").value === "page" ? "page" : "chapter"}.`);
+      }
+      if (speech.mode === "text" || speech.page >= pageCount()) return stopSpeech();
       speech.page++;
       speech.index = 0;
       speech.list = sentences(await getPageText(speech.page));
       if (token !== speech.token) return;
       continue;
     }
-    if (speech.stopTime && Date.now() >= speech.stopTime) return stopSpeech();
+    if (speech.stopTime && Date.now() >= speech.stopTime) {
+      stopSpeech();
+      return toast("☾ Sleep timer: reading stopped.");
+    }
     updateSpeechBar();
     markSpoken(true);
     state.lastActivity = Date.now();
@@ -161,7 +210,8 @@ function applySleep() {
   const v = $("#sp-sleep").value;
   speech.stopPage = 0;
   speech.stopTime = 0;
-  if (v === "page") speech.stopPage = speech.page;
+  // In flowing text each part of the book is a chapter (or close to it).
+  if (v === "page" || (v === "chapter" && state.reflow)) speech.stopPage = speech.page;
   else if (v === "chapter") {
     const next = state.chapters.find((c) => c.page > speech.page);
     speech.stopPage = next ? next.page - 1 : pageCount();
@@ -194,14 +244,21 @@ function updateSpeechBar() {
   $("#sp-play").setAttribute("aria-label", $("#sp-play").title);
   $("#sp-play use").setAttribute("href", playing ? "#i-pause" : "#i-play");
   $("#speech-where").textContent =
-    speech.mode === "book" ? `Page ${speech.page} · ${Math.min(speech.index + 1, speech.list.length)} of ${speech.list.length}` : `Selection · ${speech.index + 1} of ${speech.list.length}`;
+    speech.mode === "book" ? `${state.reflow ? placeName(speech.page) : `Page ${speech.page}`} · ${Math.min(speech.index + 1, speech.list.length)} of ${speech.list.length}` : `Selection · ${speech.index + 1} of ${speech.list.length}`;
   $("#speech-label").textContent = speech.list[speech.index] || "";
   $("#speech-label").title = speech.list[speech.index] || "";
   $("#sp-sleep").closest("label").hidden = speech.mode !== "book";
+  $('#sp-sleep option[value="page"]').hidden = !!state.reflow;
+  const left = speech.stopTime ? Math.max(1, Math.ceil((speech.stopTime - Date.now()) / 60000)) : 0;
+  $("#sp-sleep-left").textContent = left ? `${left}′` : "";
+  $("#sp-sleep-left").title = left ? `${left} min left` : "";
+  $("#sp-sleep").closest("label").classList.toggle("on", !!$("#sp-sleep").value);
 }
 
 export function stopSpeech() {
   speech.token++;
+  onlineAudio?.pause();
+  onlineAudio = null;
   speech.reading = false;
   speech.paused = false;
   speechSynthesis.cancel();
@@ -352,7 +409,10 @@ $("#sp-voice").onchange = (e) => {
   saveSettings({ voice: e.target.value });
   if (speech.reading && !speech.paused) runSpeech();
 };
-$("#sp-sleep").onchange = applySleep;
+$("#sp-sleep").onchange = () => {
+  applySleep();
+  updateSpeechBar();
+};
 speechSynthesis.addEventListener?.("voiceschanged", () => speech.reading && fillSpeechControls());
 // Buttons in the bar don't take the keyboard focus away from the book.
 $$("#speech-bar button").forEach((b) => b.addEventListener("mousedown", (e) => e.preventDefault()));

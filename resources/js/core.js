@@ -31,15 +31,27 @@ export const icon = (name) => {
 };
 
 let toastTimer;
-export function toast(msg, ms = 2600) {
+// action: { label, run } adds a button to the message (for example "Undo").
+export function toast(msg, ms = 2600, action = null) {
   const t = $("#toast");
   t.textContent = msg;
+  if (action) {
+    const b = document.createElement("button");
+    b.className = "link toast-act";
+    b.textContent = action.label;
+    b.onclick = () => {
+      t.hidden = true;
+      action.run();
+    };
+    t.append(" ", b);
+  }
   t.hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => (t.hidden = true), ms);
 }
 
-export const bookLang = () => (settings.bookLanguage === "auto" ? "en" : settings.bookLanguage);
+// The book's language: the one chosen in Settings, or the one found from the book's own words.
+export const bookLang = () => (settings.bookLanguage && settings.bookLanguage !== "auto" ? settings.bookLanguage : state.book?.lang || "en");
 
 // Web links open in the browser chosen in Settings (or Windows' default browser).
 const BROWSERS = {

@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- Send no page address with requests: the online voice refuses them otherwise, and other services do not need it. -->
+  <meta name="referrer" content="no-referrer" />
   <title>Book Companion</title>
   <link rel="stylesheet" href="vendor/pdfjs/pdf_viewer.css" />
   <script>
@@ -66,6 +68,16 @@
       <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
       <symbol id="i-note" viewBox="0 0 24 24"><path d="M5 4h14v10l-6 6H5z"/><path d="M13 20v-6h6"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z" fill="currentColor"/></symbol>
+      <symbol id="i-toc" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></symbol>
+      <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="3" width="7" height="8" rx="1"/><rect x="13" y="3" width="7" height="8" rx="1"/><rect x="4" y="13" width="7" height="8" rx="1"/><rect x="13" y="13" width="7" height="8" rx="1"/></symbol>
+      <symbol id="i-export" viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M12 18v-7M9 14l3-3 3 3"/></symbol>
+      <symbol id="i-ask" viewBox="0 0 24 24"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v10a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 3.5V17h0A1.5 1.5 0 0 1 4 15.5z"/><path d="M10 8.6a2.1 2.1 0 1 1 3 1.9c-.6.3-1 .8-1 1.5v.3"/><circle cx="12" cy="14.4" r=".35" fill="currentColor"/></symbol>
+      <symbol id="i-pin" viewBox="0 0 24 24"><path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7"/></symbol>
+      <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3l1.9 5.6L19.5 10.5l-5.6 1.9L12 18l-1.9-5.6L4.5 10.5l5.6-1.9z"/><path d="M19 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></symbol>
+      <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/></symbol>
+      <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+      <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z"/></symbol>
+      <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
       <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></symbol>
       <symbol id="i-skip-back" viewBox="0 0 24 24"><path d="M6 5v14M18 6l-9 6 9 6z"/></symbol>
       <symbol id="i-skip-fwd" viewBox="0 0 24 24"><path d="M18 5v14M6 6l9 6-9 6z"/></symbol>
@@ -143,16 +155,21 @@
       <!-- Left sidebar -->
       <aside id="sidebar" class="book-only">
         <nav class="tabs" data-tabs="sidebar">
-          <button data-tab="contents" class="active">Contents</button>
-          <button data-tab="pages" class="pdf-only">Pages</button>
-          <button data-tab="bookmarks">Bookmarks</button>
-          <button data-tab="notes">Highlights</button>
+          <button data-tab="contents" class="active" title="Contents" aria-label="Contents"><svg><use href="#i-toc"/></svg><span class="tab-name">Contents</span></button>
+          <button data-tab="pages" class="pdf-only" title="Pages" aria-label="Pages"><svg><use href="#i-grid"/></svg><span class="tab-name">Pages</span></button>
+          <button data-tab="bookmarks" title="Bookmarks" aria-label="Bookmarks"><svg><use href="#i-bookmark"/></svg><span class="tab-name">Bookmarks</span></button>
+          <button data-tab="notes" title="Highlights and notes" aria-label="Highlights"><svg><use href="#i-highlighter"/></svg><span class="tab-name">Highlights</span></button>
         </nav>
         <section data-pane="contents" class="pane active"><div id="outline"></div></section>
         <section data-pane="pages" class="pane"><div id="thumbs"></div></section>
         <section data-pane="bookmarks" class="pane"><div id="bookmark-list"></div></section>
         <section data-pane="notes" class="pane">
-          <div class="pane-actions"><button id="btn-save-pdf" class="small pdf-only" title="Save a copy of the book with your highlights, pen marks and notes in it, for any PDF reader">Save to PDF…</button><button id="btn-export-notes" class="small">Export as Markdown…</button></div>
+          <div class="toolbar">
+            <button class="small btn-review" data-review="hl" title="Your highlights come back now and then, to remember them"><svg><use href="#i-play"/></svg>Review<span class="n" hidden></span></button>
+            <span class="spacer"></span>
+            <button id="btn-export-notes" class="icon small" title="Export notes (Markdown for Obsidian, Notion, Logseq…): highlights, notes, saved words, answers" aria-label="Export notes"><svg><use href="#i-export"/></svg></button>
+            <button id="btn-save-pdf" class="icon small pdf-only" title="Save to PDF: a copy of the book with your highlights, pen marks and notes in it" aria-label="Save to PDF"><svg><use href="#i-download"/></svg></button>
+          </div>
           <div id="notes-list"></div>
           <div id="pdf-notes"></div>
         </section>
@@ -175,16 +192,16 @@
           <button id="sp-next" class="icon small" title="Next sentence (])" aria-label="Next sentence"><svg><use href="#i-skip-fwd"/></svg></button>
           <span id="speech-where"></span>
           <span id="speech-label"></span>
-          <label class="sp-field">Speed <select id="sp-rate"></select></label>
-          <label class="sp-field">Voice <select id="sp-voice"></select></label>
-          <label class="sp-field">Stop <select id="sp-sleep">
-            <option value="">at the end</option>
-            <option value="page">after this page</option>
-            <option value="chapter">after this chapter</option>
-            <option value="15">in 15 min</option>
-            <option value="30">in 30 min</option>
-            <option value="60">in 1 hour</option>
-          </select></label>
+          <label class="sp-field" title="Speed"><select id="sp-rate" aria-label="Speed"></select></label>
+          <label class="sp-field" title="Voice"><select id="sp-voice" aria-label="Voice"></select></label>
+          <label class="sp-field sp-sleep" title="Sleep timer: stop reading after…"><span aria-hidden="true">☾</span> <select id="sp-sleep" aria-label="Sleep timer">
+            <option value="">Off</option>
+            <option value="page">End of page</option>
+            <option value="chapter">End of chapter</option>
+            <option value="15">15 min</option>
+            <option value="30">30 min</option>
+            <option value="60">1 hour</option>
+          </select><span id="sp-sleep-left"></span></label>
           <button id="btn-speech-stop" class="small">Stop</button>
         </div>
         <div id="ocr-bar" class="book-only" hidden>
@@ -265,70 +282,88 @@
       <!-- Right panel -->
       <aside id="panel" class="book-only">
         <nav class="tabs" data-tabs="panel">
-          <button data-tab="lookup" class="active">Look up</button>
-          <button data-tab="vocab">Words</button>
-          <button data-tab="summary">Summary</button>
-          <button data-tab="stats">Stats</button>
+          <button data-tab="lookup" class="active" title="Look up: translate, dictionary, Wikipedia" aria-label="Look up"><svg><use href="#i-translate"/></svg><span class="tab-name">Look up</span></button>
+          <button data-tab="vocab" title="Your words" aria-label="Words"><svg><use href="#i-cards"/></svg><span class="tab-name">Words</span></button>
+          <button data-tab="summary" title="Ask about the book (no spoilers)" aria-label="Ask"><svg><use href="#i-ask"/></svg><span class="tab-name">Ask</span></button>
+          <button data-tab="stats" title="Reading stats" aria-label="Stats"><svg><use href="#i-chart"/></svg><span class="tab-name">Stats</span></button>
           <span class="spacer"></span>
           <button class="icon close-panel" id="btn-panel-close" title="Close panel"><svg><use href="#i-close"/></svg></button>
         </nav>
         <section data-pane="lookup" class="pane active"><div id="lookup">
-          <div class="empty">
-            <p>Select text in the book, or double-click a word, to translate it, look it up in the dictionary or on Wikipedia.</p>
+          <div class="empty hint">
+            <div class="hint-icons"><svg><use href="#i-translate"/></svg><svg><use href="#i-book"/></svg><svg><use href="#i-globe"/></svg></div>
+            <p>Double-click a word<br><span class="muted">or select a passage</span></p>
           </div>
         </div></section>
         <section data-pane="vocab" class="pane">
-          <div class="pane-actions">
-            <button id="btn-review" class="small">Review</button>
-            <button id="btn-export-vocab" class="small">Export for Anki…</button>
-            <label class="check small-text auto-save" title="Words you translate or define are added here by themselves"><input type="checkbox" id="auto-save-words" /> Save looked-up words</label>
+          <div class="toolbar">
+            <button id="btn-review" class="small btn-review" data-review="word" title="Review your saved words"><svg><use href="#i-play"/></svg>Review<span class="n" hidden></span></button>
+            <span class="spacer"></span>
+            <label class="toggle" title="Save the words you look up, by themselves"><input type="checkbox" id="auto-save-words" /><svg><use href="#i-listadd"/></svg></label>
+            <label class="toggle" title="Tint the words you don't know yet (for a language you're learning)"><input type="checkbox" id="mark-new-words" /><svg><use href="#i-highlighter"/></svg></label>
+            <button id="btn-export-vocab" class="icon small" title="Export for Anki (CSV)" aria-label="Export for Anki"><svg><use href="#i-download"/></svg></button>
+          </div>
+          <div id="words-box">
+            <span class="wl-new" title="Words you don't know yet">new</span>
+            <span class="wl-learning" title="Words in your list">learning</span>
+            <span id="words-known" class="muted"></span>
+            <button id="btn-page-known" class="small" title="Every blue word on screen becomes known (K)"><svg><use href="#i-check"/></svg>All known <kbd>K</kbd></button>
+            <button id="btn-undo-known" class="small" title="Make those words new again" hidden><svg><use href="#i-undo"/></svg>Undo</button>
           </div>
           <div id="vocab-list"></div>
         </section>
         <section data-pane="stats" class="pane"><div id="stats"></div></section>
-        <section data-pane="summary" class="pane">
-          <form id="sum-form" class="sum-form">
-            <label>Summarize <select id="sum-what">
-              <option value="chapter">This chapter</option>
-              <option value="page">This page</option>
-              <option value="pages">Pages…</option>
-              <option value="selection">Selected text</option>
-            </select></label>
-            <span id="sum-range" hidden>from <input id="sum-from" type="number" min="1" /> to <input id="sum-to" type="number" min="1" /></span>
-            <div class="button-row">
-              <select id="sum-length" aria-label="Length">
-                <option value="short">Short</option>
-                <option value="medium">Medium</option>
-                <option value="detailed">Detailed</option>
-              </select>
-              <span class="spacer"></span>
-              <button type="button" id="sum-stop" hidden>Stop</button>
-              <button type="submit" id="sum-go" class="primary">Summarize</button>
+        <section data-pane="summary" class="pane ask-pane">
+          <div class="toolbar ask-top"><span class="spacer"></span><button type="button" class="icon small" id="sum-settings" title="Settings for answers and summaries" aria-label="Settings"><svg><use href="#i-settings"/></svg></button></div>
+          <div class="ask-scroll">
+          <div id="ask-thread" aria-live="polite"></div>
+          <div id="ask-empty" class="empty hint">
+            <div class="hint-icons"><svg><use href="#i-ask"/></svg></div>
+            <p>Ask about what you're reading<br><span class="muted">Only the pages you've read: no spoilers</span></p>
+          </div>
+          </div>
+          <form id="ask-form" class="ask-form">
+            <p id="ask-status" class="muted small-text" aria-live="polite"></p>
+            <div id="ask-passage" hidden><span id="ask-passage-text"></span><button type="button" id="ask-passage-clear" class="icon small" title="Ask about the book instead" aria-label="Remove the passage"><svg><use href="#i-close"/></svg></button></div>
+            <div id="sum-bar" hidden>
+              <div class="sum-row">
+                <select id="sum-what" aria-label="What to summarize">
+                  <option value="chapter">This chapter</option>
+                  <option value="page">This page</option>
+                  <option value="pages">Pages…</option>
+                  <option value="selection">Selected text</option>
+                </select>
+                <select id="sum-length" aria-label="Length">
+                  <option value="short">Short</option>
+                  <option value="medium">Medium</option>
+                  <option value="detailed">Detailed</option>
+                </select>
+                <button type="button" id="sum-go" class="primary">Summarize</button>
+                <button type="button" id="sum-stop" hidden>Stop</button>
+                <button type="button" id="sum-close" class="icon small" title="Close" aria-label="Close"><svg><use href="#i-close"/></svg></button>
+              </div>
+              <div id="sum-range" hidden>Pages <input id="sum-from" type="number" min="1" aria-label="From" /> to <input id="sum-to" type="number" min="1" aria-label="To" /></div>
+            </div>
+            <div id="ask-chips" class="ask-chips"></div>
+            <div class="ask-row">
+              <textarea id="ask-input" rows="1" placeholder="Ask anything about the book so far…" aria-label="Your question"></textarea>
+              <button type="submit" id="ask-send" class="icon small send" title="Ask (Enter)" aria-label="Ask"><svg><use href="#i-send"/></svg></button>
+              <button type="button" id="ask-stop" class="icon small send" title="Stop" aria-label="Stop" hidden><svg><use href="#i-stop"/></svg></button>
             </div>
           </form>
-          <p id="sum-status" class="muted small-text" aria-live="polite"></p>
-          <div id="sum-out"></div>
-          <div id="sum-actions" class="pane-actions" hidden>
-            <button id="sum-copy" class="small">Copy</button>
-            <button id="sum-note" class="small pdf-only">Save as note</button>
-            <button id="sum-redo" class="small" title="Ask the AI again for a new summary" hidden>Redo</button>
-          </div>
-          <div id="sum-saved"></div>
-          <p class="muted small-text sum-foot"><span id="sum-ai"></span> <button type="button" class="link" id="sum-settings">AI settings…</button></p>
         </section>
       </aside>
     </main>
 
     <!-- Floating selection toolbar -->
     <div id="selection-bar" class="book-only" hidden>
-      <button data-act="translate" title="Translate (T)">Translate</button>
-      <button data-act="define" title="Define (D)">Define</button>
+      <button data-act="lookup" title="Translate and define (T)"><span class="lbl">Look up</span></button>
       <button data-act="wiki" title="Wikipedia (W)">Wikipedia</button>
       <span class="bar-sep"></span>
       <button data-act="highlight" title="Highlight (H)">Highlight</button>
       <button data-act="speak" title="Read aloud">Listen</button>
       <button data-act="copy" title="Copy (Ctrl+C)">Copy</button>
-      <button data-act="summarize" title="Summarize with AI">Summarize</button>
+      <button data-act="ask" title="Ask about this passage: explain, simplify, who is this, summarize (I)">Ask</button>
     </div>
 
     <!-- Display popover (like the "Aa" menu of e-readers) -->
@@ -346,6 +381,9 @@
         <div class="flow-row"><span>Size</span><div class="segmented"><button data-flow="size" data-step="-1" title="Smaller text (Ctrl+-)">A−</button><button data-flow="size" data-step="1" title="Bigger text (Ctrl+=)">A+</button></div></div>
         <div class="flow-row"><span>Spacing</span><div class="segmented" data-flow-set="flowLine"><button data-value="1.35">Tight</button><button data-value="1.6">Normal</button><button data-value="1.9">Loose</button></div></div>
         <div class="flow-row"><span>Width</span><div class="segmented" data-flow-set="flowWidth"><button data-value="580">Narrow</button><button data-value="720">Normal</button><button data-value="980">Wide</button></div></div>
+        <div class="flow-row"><span>Words</span><div class="segmented" data-flow-set="flowWords"><button data-value="0" title="The usual space between words">Normal</button><button data-value="0.08">Wide</button><button data-value="0.18">Wider</button></div></div>
+        <div class="flow-row"><span>Letters</span><div class="segmented" data-flow-set="flowWeight"><button data-value="book">Normal</button><button data-value="bold" title="Thicker letters, easier on small or dim screens">Bolder</button></div></div>
+        <div class="flow-row"><span>Align</span><div class="segmented" data-flow-set="flowAlign"><button data-value="book" title="As the book sets it">Book</button><button data-value="left" title="Even spaces between words">Left</button><button data-value="justify" title="Straight edges on both sides">Justify</button></div></div>
         <div class="flow-row"><span>Font</span><div class="segmented" data-flow-set="flowFont"><button data-value="book" title="The book's own fonts">Book</button><button data-value="serif">Serif</button><button data-value="sans">Sans</button><button data-value="dyslexic" title="Wide, plain letters">Plain</button></div></div>
       </div>
       <div class="book-only pdf-only">
@@ -428,6 +466,7 @@
           <label class="indent">Model <input name="aiModel" type="text" list="ai-models" autocomplete="off" placeholder="Choose or type a model name" /></label>
           <datalist id="ai-models"></datalist>
           <label class="indent">Write summaries in <select name="aiLanguage"></select></label>
+          <label class="check indent"><input type="checkbox" name="recapOnReturn" /> "Previously in this book" when I come back after a few days</label>
           <div class="button-row indent">
             <button type="button" id="ai-find-models">Find models</button>
             <button type="button" id="ai-test">Test</button>

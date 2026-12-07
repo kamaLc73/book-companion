@@ -6,6 +6,7 @@ import { $, bookLang, bookOpen, currentPage, h, icon, isDesktop, openExternal, p
 import { currentChapter, openSettings, queueSettingsSave, selectTab, setPanel } from "./app.js";
 import { drawStickies, renderNotes } from "./annotations.js";
 import { bookPages, indexBook } from "./library.js";
+import { addCard, card, findCard, setStatus, showAnswer, showEmpty } from "./ask.js";
 import { spawn } from "./ocr.js";
 
 // ---------------------------------------------------------------------------
@@ -18,6 +19,7 @@ const englishName = (code) => {
     return code;
   }
 };
+export const aiLanguageName = () => englishName(aiLanguageCode());
 const aiLanguageCode = () => (settings.aiLanguage === "book" ? bookLang() : settings.aiLanguage === "target" || !settings.aiLanguage ? settings.targetLanguage : settings.aiLanguage);
 
 // Services that don't let apps call them directly are called through curl (desktop app).
@@ -33,7 +35,7 @@ async function aiFallback(req, timeout) {
     if (req.body) await native.call("filesystem.writeFile", { path: bFile, data: req.body });
     const secs = Math.ceil(timeout / 1000);
     const cmd = `curl.exe -s -S --max-time ${secs} -X ${req.method} -H @"${winPath(hFile)}"${req.body ? ` --data-binary @"${winPath(bFile)}"` : ""} -o "${winPath(oFile)}" -w "%{http_code}" "${req.url}"`;
-    const res = await spawn(cmd, temp, timeout + 5000, "The AI took too long to answer.");
+    const res = await spawn(cmd, temp, timeout + 5000, "No answer in time: try again.");
     const status = +res.out.trim() || 0;
     if (!status) throw new Error(`Couldn't reach ${new URL(req.url).host}: ${res.err.trim().split(/\r?\n/)[0] || "no answer"}. Is it running and is the address right?`);
     const text = await native.call("filesystem.readFile", { path: oFile }).catch(() => "");
@@ -42,7 +44,7 @@ async function aiFallback(req, timeout) {
     for (const p of [hFile, bFile, oFile]) native.call("filesystem.remove", { path: p }).catch(() => {});
   }
 }
-const aiOpts = (signal, onWait) => ({ fallback: aiFallback, signal, onWait });
+export const aiOpts = (signal, onWait) => ({ fallback: aiFallback, signal, onWait });
 
 // --- Settings ---
 export function fillAiSettings(f) {
@@ -139,11 +141,15 @@ $("#ai-test").onclick = async () => {
   }
 };
 
-// --- Summary panel ---
-const summary = { run: null, text: "", current: null, page: 1 };
+// --- Summaries ---
+// A small bar above the quick buttons (what, how long, Summarize); the summary itself is a card
+// in the conversation, with Listen, Copy, Redo and Remove like any answer. Summaries are kept
+// with the book: asking for the same one again shows the saved card instead of writing it again.
+const summary = { run: null, selection: null };
+export const SUMMARY_KINDS = ["chapter", "page", "pages", "selection"];
+export const LENGTH_NAMES = { short: "Short", medium: "Medium", detailed: "Detailed" };
+
 export function showSummaryPane() {
-  const cfg = aiConfig(settings);
-  $("#sum-ai").textContent = cfg ? `AI: ${cfg.name}${cfg.model ? ` · ${cfg.model}` : ""}` : "No AI chosen yet.";
   $("#sum-length").value = settings.aiLength || "medium";
   const what = $("#sum-what");
   $('#sum-what option[value="chapter"]').disabled = !state.chapters.length;
@@ -155,12 +161,12 @@ export function showSummaryPane() {
     $("#sum-to").value = Math.min(pageCount(), n + (state.reflow ? 2 : 9));
   }
   $("#sum-range").hidden = what.value !== "pages";
-  renderSavedSummaries();
-  if (!cfg && !summary.text) {
-    $("#sum-status").textContent = "Choose an AI in Settings: one on this computer (Ollama, LM Studio) or an online one with an API key.";
-    $("#sum-status").className = "muted small-text";
-  }
 }
+export function toggleSummaries(open = $("#sum-bar").hidden) {
+  $("#sum-bar").hidden = !open;
+  if (open) showSummaryPane();
+}
+$("#sum-close").onclick = () => toggleSummaries(false);
 $("#sum-what").onchange = () => {
   $("#sum-range").hidden = $("#sum-what").value !== "pages";
 };
@@ -206,28 +212,14 @@ async function summaryTarget(kind) {
   return { text, what, first, last };
 }
 function setSummaryStatus(msg, kind = "") {
-  const el = $("#sum-status");
-  el.textContent = msg;
-  el.className = `small-text ${kind || "muted"}`;
+  setStatus(msg, kind);
 }
-function showSummary(text, head) {
-  summary.text = text;
-  const out = $("#sum-out");
-  out.innerHTML = `<div class="sum-head"></div>${renderMarkdown(text)}`;
-  $(".sum-head", out).textContent = head;
-  $("#sum-actions").hidden = !text;
-}
-// Summaries already made are kept with the book: asking again shows the saved one
-// (no new call to the AI) unless you choose Redo.
-const fmtDate = (ms) => new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
-const LENGTH_NAMES = { short: "Short", medium: "Medium", detailed: "Detailed" };
 
-function showSavedSummary(row, note) {
-  summary.current = row;
-  summary.page = row.first || row.page || currentPage();
-  showSummary(row.text, row.head);
-  setSummaryStatus(note || `Saved summary · ${LENGTH_NAMES[row.length] || row.length} · ${row.model || "AI"} · ${fmtDate(row.createdAt)}`);
-  $("#sum-redo").hidden = false;
+function flash(el) {
+  el.scrollIntoView({ block: "nearest" });
+  el.classList.remove("flash");
+  void el.offsetWidth;
+  el.classList.add("flash");
 }
 
 async function runSummary(kind = $("#sum-what").value, redo = false) {
@@ -235,9 +227,9 @@ async function runSummary(kind = $("#sum-what").value, redo = false) {
   if (summary.run) summary.run.abort();
   const ctl = (summary.run = new AbortController());
   const length = $("#sum-length").value;
-  $("#sum-go").disabled = true;
+  $("#sum-go").hidden = true;
   $("#sum-stop").hidden = false;
-  $("#sum-redo").hidden = true;
+  let el = null;
   try {
     const target = await summaryTarget(kind);
     if (ctl.signal.aborted) return;
@@ -246,93 +238,62 @@ async function runSummary(kind = $("#sum-what").value, redo = false) {
     const where = target.first ? `${target.first}-${target.last}` : `sel:${textHash(target.text)}`;
     const id = `${book.id}|${where}|${length}|${language}`;
     const head = `${target.what[0].toUpperCase()}${target.what.slice(1)}${target.first && target.first !== target.last && !/^(pages|sections)/.test(target.what) ? ` (${state.reflow ? "sections" : "pages"} ${target.first}–${target.last})` : ""}`;
-    summary.page = target.first || summary.selection?.page || currentPage();
-    const saved = redo ? null : await db.get("summaries", id);
+    const page = target.first || summary.selection?.page || currentPage();
+    const old = await db.get("summaries", id);
+    const saved = redo ? null : old;
     if (saved) {
-      showSavedSummary(saved);
+      el = findCard(id) || addCard(card(saved));
+      flash(el);
+      setSummaryStatus("Already summarized: here it is. ↻ on the card writes a new one.");
+      el = null;
       return;
     }
     const cfg = aiConfig(settings);
-    if (!cfg) throw new Error("Choose an AI in Settings first.");
-    const words = target.text.split(/\s+/).length;
-    const t0 = performance.now();
-    setSummaryStatus(`Asking ${cfg.name.replace(/ \(.*/, "")}… (${words.toLocaleString()} words)`);
+    if (!cfg) throw new Error("Not set up yet: press ⚙ at the top to set it up.");
+    setSummaryStatus("");
+    // Writing one again keeps its name and kind ("The chapter …", not "Pages 25 to 30").
+    const row = { id, bookId: book.id, kind: old?.kind || kind, first: target.first || null, last: target.last || null, page, head: old?.head || head, quote: target.first ? "" : target.text.slice(0, 160), length, language, model: cfg.model, provider: cfg.id, text: "", createdAt: Date.now() };
+    findCard(id)?.remove();
+    el = addCard(card(row));
+    const say = (msg) => ($(".ask-a", el).textContent = msg);
+    say(`Reading ${target.text.split(/\s+/).length.toLocaleString()} words…`);
     const text = await summarize(
       cfg,
       { text: target.text, what: target.what, book: displayName(book), language, length },
-      aiOpts(ctl.signal, (secs) => setSummaryStatus(`The service's per-minute limit was reached: waiting ${secs} s, then going on…`)),
-      (done, total) => total > 1 && setSummaryStatus(done < total - 1 ? `Summarizing part ${done + 1} of ${total - 1}…` : "Putting the parts together…"),
+      aiOpts(ctl.signal, (secs) => say(`Busy: waiting ${secs} s, then going on…`)),
+      (done, total) => total > 1 && say(done < total - 1 ? `Summarizing part ${done + 1} of ${total - 1}…` : "Putting the parts together…"),
     );
     if (ctl.signal.aborted) return;
-    const row = {
-      id,
-      bookId: book.id,
-      kind,
-      first: target.first || null,
-      last: target.last || null,
-      page: summary.page,
-      head,
-      quote: target.first ? "" : target.text.slice(0, 160),
-      length,
-      language,
-      model: cfg.model,
-      provider: cfg.id,
-      text,
-      createdAt: Date.now(),
-    };
+    row.text = text;
     await db.put("summaries", row);
-    showSavedSummary(row, `Done in ${((performance.now() - t0) / 1000).toFixed(0)} s and saved with the book. The AI can make mistakes.`);
-    renderSavedSummaries();
+    const fresh = card(row);
+    el.replaceWith(fresh);
+    el = null;
+    flash(fresh);
   } catch (e) {
     if (!ctl.signal.aborted) setSummaryStatus(e.message || String(e), "bad");
   } finally {
+    if (el) {
+      el.remove(); // stopped or failed: no half-written card
+      showEmpty();
+    }
     if (summary.run === ctl) {
       summary.run = null;
-      $("#sum-go").disabled = false;
+      $("#sum-go").hidden = false;
       $("#sum-stop").hidden = true;
     }
   }
 }
+$("#sum-go").onclick = () => runSummary();
+$("#sum-stop").onclick = () => {
+  summary.run?.abort();
+  setSummaryStatus("Stopped.");
+};
 
-// The book's saved summaries, newest first: click one to read it again.
-async function renderSavedSummaries() {
-  const el = $("#sum-saved");
-  if (!state.book) return void (el.textContent = "");
-  const rows = (await db.byBook("summaries", state.book.id)).sort((a, b) => b.createdAt - a.createdAt);
-  el.textContent = "";
-  if (!rows.length) return;
-  el.append(
-    h("div", { class: "section-title" }, `Saved summaries (${rows.length})`),
-    ...rows.map((r) =>
-      h("div", { class: `list-item${summary.current?.id === r.id ? " current" : ""}`, title: r.quote || "", onclick: () => (showSavedSummary(r), renderSavedSummaries()) },
-        h("div", { class: "row" },
-          h("strong", {}, r.head),
-          h("span", { class: "tools" }, h("button", {
-            class: "icon",
-            title: "Delete this summary",
-            onclick: async (e) => {
-              e.stopPropagation();
-              await db.delete("summaries", r.id);
-              if (summary.current?.id === r.id) resetSummaryOutput();
-              renderSavedSummaries();
-            },
-          }, icon("trash")))),
-        h("div", { class: "page" }, `${LENGTH_NAMES[r.length] || r.length} · ${r.language} · ${fmtDate(r.createdAt)}`)),
-    ),
-  );
-}
-function resetSummaryOutput() {
-  summary.current = null;
-  summary.text = "";
-  $("#sum-out").textContent = "";
-  $("#sum-actions").hidden = true;
-  $("#sum-redo").hidden = true;
-  setSummaryStatus("");
-}
-$("#sum-redo").onclick = () => {
-  const r = summary.current;
-  if (!r) return;
-  if (r.kind === "selection" && !summary.selection) return setSummaryStatus("Select the passage again to redo its summary.", "bad");
+// ↻ on a summary card: write it again (same pages and length).
+export function redoSummary(r) {
+  if (r.kind === "selection" && summary.selection?.text?.slice(0, 160) !== r.quote) return setSummaryStatus("Select the passage again, then Summarize, to redo this one.", "bad");
+  toggleSummaries(true);
   if (r.first) {
     $("#sum-what").value = "pages";
     $("#sum-from").value = r.first;
@@ -341,38 +302,33 @@ $("#sum-redo").onclick = () => {
   }
   $("#sum-length").value = r.length;
   runSummary(r.first ? "pages" : "selection", true);
-};
-$("#sum-form").addEventListener("submit", (e) => {
-  e.preventDefault();
-  runSummary();
-});
-$("#sum-stop").onclick = () => {
-  summary.run?.abort();
-  setSummaryStatus("Stopped.");
-};
-$("#sum-copy").onclick = () => navigator.clipboard.writeText(summary.text).then(() => toast("Copied"));
-$("#sum-note").onclick = async () => {
-  if (!summary.text || !state.book) return;
-  const page = Math.max(1, Math.min(state.pdf.numPages, summary.page || 1));
-  const n = { id: uid(), bookId: state.book.id, page, x: 12, y: 12, text: `Summary — ${$("#sum-out .sum-head")?.textContent || ""}\n\n${summary.text}`, createdAt: Date.now(), updatedAt: Date.now() };
+}
+// PDF: keep a summary as a sticky note on its first page.
+export async function summaryToNote(r) {
+  if (!state.pdf || !state.book) return;
+  const page = Math.max(1, Math.min(state.pdf.numPages, r.page || 1));
+  const n = { id: uid(), bookId: state.book.id, page, x: 12, y: 12, text: `Summary — ${r.head || ""}\n\n${r.text}`, createdAt: Date.now(), updatedAt: Date.now() };
   state.stickies.push(n);
   await db.put("stickies", n);
   drawStickies(page);
   renderNotes();
   toast(`Saved as a note on page ${page}`);
-};
+}
 export function resetSummary() {
   summary.run?.abort();
   summary.selection = null;
-  resetSummaryOutput();
   $("#sum-from").value = $("#sum-to").value = "";
-  $("#sum-saved").textContent = "";
+  $("#sum-bar").hidden = true;
 }
-export function summarizeSelection(sel) {
-  summary.selection = { text: sel.text, page: sel.page };
+// From "Summarize" on a passage: summarize it at once.
+export function openSummaries(passage) {
   setPanel(true);
   selectTab("panel", "summary");
-  $("#sum-what").value = "selection";
-  showSummaryPane();
-  runSummary("selection");
+  toggleSummaries(true);
+  if (passage) {
+    summary.selection = { text: passage.text, page: passage.page };
+    showSummaryPane();
+    $("#sum-what").value = "selection";
+    runSummary("selection");
+  }
 }

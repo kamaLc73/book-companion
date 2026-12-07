@@ -59,7 +59,7 @@ async function send(req, { fallback, signal, timeout }) {
     return parseAnswer(res.status, text, res.headers.get("retry-after"));
   } catch (e) {
     if (e.status || signal?.aborted) throw e;
-    if (ctl.signal.aborted) throw new Error("The AI took too long to answer.");
+    if (ctl.signal.aborted) throw new Error("No answer in time: try again.");
     if (!fallback) throw new Error(`Couldn't reach ${req.url.replace(/^(https?:\/\/[^/]+).*/, "$1")}. Is it running and is the address right?`);
     const { status, text } = await fallback(req, timeout);
     return parseAnswer(status, text);
@@ -86,7 +86,7 @@ function parseAnswer(status, text, retryAfter) {
   let wait = +retryAfter > 0 ? +retryAfter * 1000 : 0;
   const m = String(msg).match(/try again in (?:(\d+)m)?([\d.]+)(ms|s)/i);
   if (!wait && m) wait = (+m[1] || 0) * 60000 + +m[2] * (m[3] === "ms" ? 1 : 1000);
-  throw Object.assign(new Error(`The AI answered ${status || "with an error"}: ${msg || "no details"}.${hint}`), { status: status || 1, wait, detail: String(msg) });
+  throw Object.assign(new Error(`The service answered ${status || "with an error"}: ${msg || "no details"}.${hint}`), { status: status || 1, wait, detail: String(msg) });
 }
 
 const sleep = (ms, signal) =>
@@ -114,7 +114,7 @@ async function sendPatiently(req, opts) {
 
 // One question to the model. Returns its text answer.
 export async function askAI(cfg, { system, user, maxTokens = 1500 }, opts = {}) {
-  if (!cfg) throw new Error("Choose an AI in Settings first.");
+  if (!cfg) throw new Error("Not set up yet: press ⚙ at the top to set it up.");
   if (!cfg.url) throw new Error("Enter the AI's address in Settings.");
   if (cfg.needsKey && !cfg.key) throw new Error(`Enter your ${cfg.name} API key in Settings.`);
   if (!cfg.model) throw new Error("Choose a model in Settings (Find models lists them).");
@@ -122,7 +122,7 @@ export async function askAI(cfg, { system, user, maxTokens = 1500 }, opts = {}) 
   if (cfg.kind === "anthropic") {
     const data = await sendPatiently(request(cfg, "/messages", { model: cfg.model, max_tokens: maxTokens, system, messages: [{ role: "user", content: user }] }), { ...opts, timeout });
     const text = (data.content || []).filter((b) => b.type === "text").map((b) => b.text).join("").trim();
-    if (!text) throw new Error(data.stop_reason === "refusal" ? "The AI declined to answer." : "The AI gave an empty answer.");
+    if (!text) throw new Error(data.stop_reason === "refusal" ? "No answer for this one." : "The answer came back empty: try again.");
     return text;
   }
   // gpt-oss thinks before answering: keep the thinking short and leave room for it.
@@ -141,7 +141,7 @@ export async function askAI(cfg, { system, user, maxTokens = 1500 }, opts = {}) 
   let text = data.choices?.[0]?.message?.content;
   if (Array.isArray(text)) text = text.map((p) => p.text || "").join("");
   text = String(text || "").replace(/<think>[\s\S]*?<\/think>/g, "").trim(); // reasoning models
-  if (!text) throw new Error(data.choices?.[0]?.finish_reason === "length" ? "The AI ran out of room before answering: try Short, or fewer pages." : "The AI gave an empty answer.");
+  if (!text) throw new Error(data.choices?.[0]?.finish_reason === "length" ? "The answer was cut short: try Short, or fewer pages." : "The answer came back empty: try again.");
   return text;
 }
 

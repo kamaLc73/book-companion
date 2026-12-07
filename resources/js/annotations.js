@@ -1,7 +1,7 @@
 import { displayName } from "./util.js";
 import { db, saveSettings, settings, uid } from "./db.js";
 import { $, $$, app, container, eventBus, h, icon, isDesktop, pdfjsLib, placeName, saveTextFile, state, toast, viewer } from "./core.js";
-import { hideSelectionBar, readStoredPdf, scrollToPagePoint, setMenuToggle } from "./app.js";
+import { currentChapter, hideSelectionBar, readStoredPdf, scrollToPagePoint, setMenuToggle } from "./app.js";
 import { toBase64 } from "./backup.js";
 
 // ---------------------------------------------------------------------------
@@ -368,11 +368,11 @@ export function renderNotes() {
   const el = $("#notes-list");
   el.textContent = "";
   if (!state.highlights.length && !state.stickies.length) {
-    el.append(h("div", { class: "empty" }, "Select text and choose Highlight to mark it. Press N to put a note on the page."));
+    el.append(h("div", { class: "empty hint" }, h("div", { class: "hint-icons" }, icon("highlighter")), h("p", {}, "No highlights yet", h("br"), h("span", { class: "muted" }, "Select text to highlight · N for a note"))));
     return;
   }
   const items = [
-    ...state.highlights.map((hl) => ({ page: hl.page, y: hl.rects[0].y, hl })),
+    ...state.highlights.map((hl) => ({ page: hl.page, y: hl.rects?.[0]?.y || 0, hl })),
     ...state.stickies.map((n) => ({ page: n.page, y: n.y / 1000, note: n })),
   ].sort((a, b) => a.page - b.page || a.y - b.y);
   for (const { hl, note } of items) {
@@ -606,14 +606,73 @@ export async function saveHighlightsToPdf() {
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }
 
-$("#btn-export-notes").onclick = () => {
-  if (!state.highlights.length) return toast("No highlights to export yet.");
-  const lines = [`# ${displayName(state.book)}`, "", `_Exported ${new Date().toLocaleString()}_`, ""];
-  for (const hl of [...state.highlights].sort((a, b) => a.page - b.page)) {
-    lines.push(`## Page ${hl.page}`, "", ...hl.text.split("\n").map((l) => `> ${l}`), "");
-    if (hl.note) lines.push(hl.note, "");
+// Everything you made in this book, as one Markdown file that note apps read well (Obsidian,
+// Notion, Logseq): a property block, then highlights by chapter, notes, AI answers, saved words.
+$("#btn-export-notes").onclick = async () => {
+  const book = state.book;
+  if (!book) return;
+  const [vocab, ai] = await Promise.all([db.byBook("vocab", book.id), db.byBook("summaries", book.id)]);
+  const highlights = [...state.highlights].sort((a, b) => a.page - b.page || (a.rects?.[0]?.y || 0) - (b.rects?.[0]?.y || 0));
+  const notes = state.stickies.filter((x) => x.text);
+  if (!highlights.length && !notes.length && !vocab.length && !ai.length) return toast("Nothing to export yet: highlight passages, save words or ask the AI first.");
+  const one = (s) => String(s || "").replace(/\s+/g, " ").trim();
+  const quote = (s) => String(s).split("\n").map((l) => `> ${l}`);
+  const yaml = (s) => JSON.stringify(String(s || ""));
+  const where = (page) => placeName(page).replace(/^Page /, "p. ");
+  const today = new Date().toISOString().slice(0, 10);
+  const L = [
+    "---",
+    `title: ${yaml(displayName(book))}`,
+    ...(book.author ? [`author: ${yaml(book.author)}`] : []),
+    `progress: ${Math.round((book.progress || 0) * 100)}%`,
+    ...(book.finishedAt ? [`finished: ${new Date(book.finishedAt).toISOString().slice(0, 10)}`] : []),
+    `exported: ${today}`,
+    "tags: [book, book-companion]",
+    "---",
+    "",
+    `# ${displayName(book)}`,
+    ...(book.author ? ["", `*by ${book.author}*`] : []),
+    "",
+  ];
+  if (highlights.length) {
+    L.push(`## Highlights (${highlights.length})`, "");
+    let chapter = null;
+    for (const hl of highlights) {
+      const ch = currentChapter(hl.page)?.title || null;
+      if (ch && ch !== chapter) L.push(`### ${ch}`, "");
+      chapter = ch;
+      L.push(...quote(hl.text), `> — ${where(hl.page)}`, "");
+      if (hl.note) L.push(`**Note:** ${one(hl.note)}`, "");
+    }
   }
-  saveTextFile(`${displayName(state.book)} - notes.md`, lines.join("\n"));
+  if (notes.length) {
+    L.push(`## Notes on the page (${notes.length})`, "");
+    for (const x of [...notes].sort((a, b) => a.page - b.page)) L.push(`- **${where(x.page)}:** ${one(x.text)}`);
+    L.push("");
+  }
+  const people = ai.find((r) => r.kind === "people");
+  const asked = ai.filter((r) => r.kind === "ask").sort((a, b) => a.createdAt - b.createdAt);
+  const sums = ai.filter((r) => r.kind !== "ask" && r.kind !== "people").sort((a, b) => (a.first || a.page || 0) - (b.first || b.page || 0));
+  if (people) L.push("## Who's who", "", people.text.trim(), "");
+  if (asked.length) {
+    L.push("## Questions to the AI", "");
+    for (const r of asked) {
+      L.push(`### ${one(r.label || r.question)}`, "");
+      if (r.quote) L.push(...quote(one(r.quote)), "");
+      L.push(r.text.trim(), "", `*${[r.where, r.model].filter(Boolean).join(" · ")}*`, "");
+    }
+  }
+  if (sums.length) {
+    L.push("## Summaries", "");
+    for (const r of sums) L.push(`### ${one(r.head)}`, "", r.text.trim(), "");
+  }
+  if (vocab.length) {
+    const cell = (s) => one(s).replace(/\|/g, "\\|");
+    L.push(`## Saved words (${vocab.length})`, "", "| Word | Meaning | In the book |", "| --- | --- | --- |");
+    for (const v of [...vocab].sort((a, b) => a.word.localeCompare(b.word))) L.push(`| **${cell(v.word)}** | ${cell(v.translation || v.definition)} | ${v.sentence ? `*${cell(v.sentence)}*` : ""} |`);
+    L.push("");
+  }
+  saveTextFile(`${displayName(book).trim()}.md`, L.join("\n"));
 };
 
 // ---------------------------------------------------------------------------

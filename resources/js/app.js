@@ -8,18 +8,21 @@ import "./finder.js";
 import "./summary.js";
 import "./ocr.js";
 import "./backup.js";
+import "./words.js";
 import { db, saveSettings, settings, uid } from "./db.js";
 import { THEMES, resolveTheme, themeName } from "./themes.js";
 import { LANGUAGES, languageName } from "./services.js";
 import { $, $$, VENDOR, app, bookLang, bookOpen, container, currentPage, eventBus, h, icon, isDesktop, linkService, openExternal, pageCount, pdfjsLib, pdfjsViewer, placeName, state, toast, viewer } from "./core.js";
 import { FLOW_USUAL, applyFlowLook, createReflow, flowBox } from "./reflow.js";
 import { parseEpub } from "./epub.js";
-import { lookupDefine, lookupTranslate, lookupWiki, renderVocab } from "./lookups.js";
+import { bookLanguage, lookupWiki, lookupWord, renderVocab } from "./lookups.js";
 import { createHighlight, drawPageMarks, finishSticky, pen, renderNotes, renderPdfNotes, resetPdfNotes, saveHighlightsToPdf, setPen, setSticky, sticky, undoInk } from "./annotations.js";
 import { skipSentence, speakText, speech, stopSpeech, togglePauseSpeech } from "./speech.js";
 import { goToFound, renderStats, updateBook } from "./library.js";
 import { renderLibrary, renderSuggestions, scanForBooks, toggleLibrary } from "./finder.js";
-import { aiSettingsFromForm, fillAiSettings, resetSummary, showSummaryPane, summarizeSelection } from "./summary.js";
+import { aiSettingsFromForm, fillAiSettings, resetSummary } from "./summary.js";
+import { askAboutSelection, recapIfAway, resetAsk, showAskPane } from "./ask.js";
+import { markPageKnown } from "./words.js";
 import { checkScanned, hideOcrBar, loadOcr, openOcr, spawn } from "./ocr.js";
 import { autoBackup, backupLibrary, backupNow, chooseBackupFolder, offerRecovery, openBackupFolder, showAutoBackupStatus, waitForLibrary } from "./backup.js";
 
@@ -243,11 +246,13 @@ async function openFlowing(book, data) {
   }
   state.book = book;
   resetSummary();
+  resetAsk();
   if (settings.libraryEmptied) saveSettings({ libraryEmptied: false });
   state.pageTexts.clear();
   state.back = [];
   state.fwd = [];
   state.chapters = [];
+  const lastOpened = book.openedAt;
   Object.assign(book, { format: "epub", toc: parsed.toc, pages: parsed.sections.length, openedAt: Date.now() });
   if (parsed.title && !book.title) book.title = parsed.title;
   if (parsed.author && !book.author) book.author = parsed.author;
@@ -305,6 +310,8 @@ async function openFlowing(book, data) {
   setTimeout(() => {
     state.restoring = false;
     if (state.reflow) onFlowMove(state.reflow.location(), state.reflow.progress());
+    if (!book.lang) bookLanguage().catch(() => {}); // the book's language, found once from its words
+    recapIfAway(lastOpened);
   }, 300);
   flowBox.focus();
 }
@@ -354,7 +361,8 @@ $("#flow-look").addEventListener("click", (e) => {
   if (!b) return;
   if (b.dataset.flow === "size") return changeFlowSize(+b.dataset.step);
   const key = b.closest("[data-flow-set]")?.dataset.flowSet;
-  if (key) setFlowLook({ [key]: key === "flowFont" ? b.dataset.value : +b.dataset.value });
+  // Numbers stay numbers (sizes, spacing); the rest are names ("serif", "justify"...).
+  if (key) setFlowLook({ [key]: b.dataset.value !== "" && !isNaN(b.dataset.value) ? +b.dataset.value : b.dataset.value });
 });
 
 export async function openBookById(id) {
@@ -426,6 +434,7 @@ async function openBook(book, data) {
   app.classList.toggle("is-epub", book.format === "epub");
   $("#epub-layout-label").textContent = "Show as flowing text";
   resetSummary();
+  resetAsk();
   if (settings.libraryEmptied) saveSettings({ libraryEmptied: false });
   state.pageTexts.clear();
   state.back = [];
@@ -434,6 +443,7 @@ async function openBook(book, data) {
   state.lastLocation = book.location;
   book.pages = pdf.numPages;
   book.pagesSeen ||= [];
+  state.justOpened = { book, lastOpened: book.openedAt };
   book.openedAt = Date.now();
 
   state.restoring = true;
@@ -518,7 +528,15 @@ eventBus.on("pagesinit", () => {
   state.showMarker = false;
   if (jump) setTimeout(() => goToFound(jump.page, jump.query, jump.fy), 0);
   // Let the scroll settle before saving positions again.
-  setTimeout(() => (state.restoring = false), 300);
+  setTimeout(() => {
+    state.restoring = false;
+    // Once per opening (this also runs when the pages are drawn again, after a theme change).
+    const opened = state.justOpened;
+    state.justOpened = null;
+    if (!opened || state.book !== opened.book) return;
+    if (!opened.book.lang) bookLanguage().catch(() => {});
+    recapIfAway(opened.lastOpened);
+  }, 300);
   updateZoomSelect();
   onPage(viewer.currentPageNumber);
 });
@@ -924,7 +942,7 @@ async function renderOutline() {
   const all = total(outline || []);
   if (outline) outline = outline.flatMap((it) => (!it.dest && !it.url && it.items?.length && total(it.items) >= all * 0.8 ? it.items : [it]));
   if (!outline?.length) {
-    el.append(h("div", { class: "empty" }, "This PDF has no table of contents."));
+    el.append(h("div", { class: "empty hint" }, h("div", { class: "hint-icons" }, icon("toc")), h("p", {}, "No contents", h("br"), h("span", { class: "muted" }, "This PDF has no table of contents"))));
     return;
   }
   const pending = [];
@@ -989,7 +1007,7 @@ function renderFlowOutline(el) {
   const total = (items) => items.reduce((n, it) => n + 1 + total(it.items || []), 0);
   const all = total(toc);
   toc = toc.flatMap((it) => (!it.dest && it.items?.length && total(it.items) >= all * 0.8 ? it.items : [it]));
-  if (!toc.length) return el.append(h("div", { class: "empty" }, "This book has no table of contents."));
+  if (!toc.length) return el.append(h("div", { class: "empty hint" }, h("div", { class: "hint-icons" }, icon("toc")), h("p", {}, "No contents", h("br"), h("span", { class: "muted" }, "This book has no table of contents"))));
   const build = (items, depth) =>
     h("ul", {}, items.map((it) => {
       const page = it.dest ? flow.sectionOfDest(it.dest) : 0;
@@ -1058,10 +1076,19 @@ function renderBookmarks() {
   const el = $("#bookmark-list");
   el.textContent = "";
   if (!state.bookmarks.length) {
-    el.append(h("div", { class: "empty" }, "No bookmarks yet. Press Ctrl+D or the ribbon button to bookmark a page."));
+    el.append(h("div", { class: "empty hint" }, h("div", { class: "hint-icons" }, icon("bookmark")), h("p", {}, "No bookmarks yet", h("br"), h("span", { class: "muted" }, "Ctrl+D marks this page"))));
     return;
   }
   for (const b of [...state.bookmarks].sort((a, c) => a.page - c.page)) {
+    const place = placeName(b.page);
+    // Don't say the chapter twice when the page starts with its title.
+    const fold = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    let snippet = b.label || "";
+    const head = state.reflow ? fold(place) : "";
+    if (head && fold(snippet).startsWith(head)) {
+      const words = head.split(" ").length;
+      snippet = snippet.split(/\s+/).slice(words).join(" ").replace(/^[\s.:,;—–-]+/, "");
+    }
     el.append(
       h(
         "div",
@@ -1069,7 +1096,7 @@ function renderBookmarks() {
         h(
           "div",
           { class: "row" },
-          h("strong", {}, placeName(b.page)),
+          h("strong", {}, place),
           h("span", { class: "tools" }, h("button", {
             class: "icon",
             title: "Remove",
@@ -1082,7 +1109,7 @@ function renderBookmarks() {
             },
           }, icon("trash"))),
         ),
-        h("div", { class: "snippet" }, b.label || ""),
+        snippet ? h("div", { class: "snippet" }, snippet) : null,
       ),
     );
   }
@@ -1109,9 +1136,8 @@ function checkSelection() {
   const range = sel.getRangeAt(0);
   const rect = range.getBoundingClientRect();
   state.selection = { text, range: range.cloneRange(), page: pageOfNode(sel.anchorNode) };
-  const words = text.split(" ").length;
-  selBar.querySelector('[data-act="define"]').hidden = words > 4;
-  selBar.querySelector('[data-act="summarize"]').hidden = words < 40;
+  // A word or a few: translate and define; a longer passage: translate.
+  selBar.querySelector('[data-act="lookup"] .lbl').textContent = text.split(" ").length > 4 ? "Translate" : "Look up";
   selBar.hidden = false;
   const bw = selBar.offsetWidth;
   const top = rect.top > 70 ? rect.top - selBar.offsetHeight - 8 : rect.bottom + 8;
@@ -1137,13 +1163,12 @@ selBar.addEventListener("click", (e) => {
 function runAction(act) {
   const sel = state.selection;
   if (!sel) return;
-  if (act === "translate") lookupTranslate(sel);
-  else if (act === "define") lookupDefine(sel);
+  if (act === "lookup") lookupWord(sel);
   else if (act === "wiki") lookupWiki(sel);
   else if (act === "speak") speakText(sel.text, bookLang());
   else if (act === "highlight") createHighlight("yellow");
   else if (act === "copy") navigator.clipboard.writeText(sel.text).then(() => toast("Copied"));
-  else if (act === "summarize") summarizeSelection(sel);
+  else if (act === "ask") askAboutSelection(sel);
   if (act !== "speak" && act !== "copy") hideSelectionBar();
 }
 
@@ -1470,6 +1495,7 @@ function fillSettingsForm() {
   f.suggestBooks.checked = settings.suggestBooks !== false;
   f.browser.value = settings.browser || "default";
   f.autoSaveWords.checked = settings.autoSaveWords !== false;
+  f.recapOnReturn.checked = settings.recapOnReturn !== false;
   fillAiSettings(f);
   f.autoBackupKeep.value = String(settings.autoBackupKeep || 5);
   showAutoBackupStatus();
@@ -1486,8 +1512,10 @@ function saveSettingsForm() {
   settingsSaveTimer = 0;
   const f = $("#settings-form");
   const wasAuto = settings.autoBackup;
+  if (f.bookLanguage.value !== settings.bookLanguage) settings.bookLanguageChosen = true;
   saveSettings({
     bookLanguage: f.bookLanguage.value,
+    bookLanguageChosen: !!settings.bookLanguageChosen,
     targetLanguage: f.targetLanguage.value,
     translator: f.translator.value || "mymemory",
     myMemoryEmail: f.myMemoryEmail.value.trim(),
@@ -1500,6 +1528,7 @@ function saveSettingsForm() {
     suggestBooks: f.suggestBooks.checked,
     browser: f.browser.value,
     autoSaveWords: f.autoSaveWords.checked,
+    recapOnReturn: f.recapOnReturn.checked,
     ...aiSettingsFromForm(f),
     autoBackupKeep: +f.autoBackupKeep.value || 5,
   });
@@ -1623,7 +1652,7 @@ export function selectTab(group, tab) {
   if (tab === "vocab") renderVocab();
   if (tab === "pages") buildThumbs();
   if (tab === "notes") renderPdfNotes();
-  if (tab === "summary") showSummaryPane();
+  if (tab === "summary") showAskPane();
 }
 const paneActive = (tab) => $(`.pane[data-pane="${tab}"]`)?.classList.contains("active");
 $$("[data-tabs]").forEach((nav) =>
@@ -1769,13 +1798,14 @@ document.addEventListener("keydown", (e) => {
   if (k === "a") return auto.on ? stopAutoScroll() : startAutoScroll();
   if (k === "f") return toggleFocus();
   if (k === "b") return toggleBookmark();
+  if (k === "k" && settings.markNewWords) return markPageKnown();
   if (k === "p") return setPen(!pen.on);
   if (k === "n") return setSticky(!sticky.placing);
   if (state.selection && !selBar.hidden) {
-    if (k === "t") return runAction("translate");
-    if (k === "d") return runAction("define");
+    if (k === "t" || k === "d") return runAction("lookup");
     if (k === "w") return runAction("wiki");
     if (k === "h") return runAction("highlight");
+    if (k === "i") return runAction("ask");
   }
 });
 

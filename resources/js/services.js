@@ -56,6 +56,8 @@ async function myMemory(text, source, target) {
     throw new Error("Today's free MyMemory quota is used up. Add an email in Settings for a 10× bigger quota, or switch to LibreTranslate.");
   }
   if (status !== 200) throw new Error(data.responseDetails || `Translation failed (${status}).`);
+  // MyMemory sometimes answers in capitals ("PEUR" for "frightened"): back to normal case.
+  if (out.length > 1 && out === out.toUpperCase() && out !== out.toLowerCase() && text !== text.toUpperCase()) return out.toLowerCase();
   return out;
 }
 

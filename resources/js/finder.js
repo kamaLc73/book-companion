@@ -501,7 +501,13 @@ async function runFind() {
           pending--;
           grid.textContent = "";
           count = 0;
-          for (const list of lists) for (const b of list || []) grid.append(findCard(b, owned.get(b.key))), count++;
+          // Books whose title or author has every word you typed come first (a source can also
+          // answer with books that only mention them).
+          const words = q.toLowerCase().split(" ");
+          const fold = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+          const fits = (b) => words.every((w) => fold(`${b.title} ${b.author}`).includes(fold(w)));
+          const merged = lists.flat().filter(Boolean);
+          for (const b of [...merged.filter(fits), ...merged.filter((b) => !fits(b))]) grid.append(findCard(b, owned.get(b.key))), count++;
           show();
         }),
     ),

@@ -13,7 +13,7 @@ export const FLOW_FONTS = {
   sans: '"Segoe UI", system-ui, sans-serif',
   dyslexic: 'Verdana, "Segoe UI", sans-serif',
 };
-export const FLOW_USUAL = { flowSize: 19, flowLine: 1.6, flowWidth: 720, flowFont: "book" };
+export const FLOW_USUAL = { flowSize: 19, flowLine: 1.6, flowWidth: 720, flowFont: "book", flowWords: 0, flowWeight: "book", flowAlign: "book" };
 
 // Text size, spacing, width and font, from the settings.
 export function applyFlowLook() {
@@ -23,6 +23,10 @@ export function applyFlowLook() {
   flowBox.style.setProperty("--flow-width", `${s.flowWidth}px`);
   flowBox.style.setProperty("--flow-font", FLOW_FONTS[s.flowFont] || "inherit");
   flowBox.classList.toggle("own-font", !!FLOW_FONTS[s.flowFont]);
+  flowBox.style.setProperty("--flow-words", `${+s.flowWords || 0}em`);
+  flowBox.classList.toggle("own-words", +s.flowWords > 0);
+  flowBox.classList.toggle("bolder", s.flowWeight === "bold");
+  flowBox.dataset.align = s.flowAlign;
 }
 
 // ---------------------------------------------------------------------------
@@ -151,6 +155,49 @@ function buildIndex(sec) {
   for (let i = 0; i < nodeIdx.length; i++) if (nodeIdx[i] >= 0) mapped.push(i);
   return { text, nodes, nodeIdx: Int32Array.from(nodeIdx), charIdx: Int32Array.from(charIdx), mapped: Int32Array.from(mapped), lower: null };
 }
+
+// ---------------------------------------------------------------------------
+// Footnote bubble
+// ---------------------------------------------------------------------------
+let noteBubble = null;
+let noteShownAt = 0;
+function hideNote() {
+  noteBubble?.remove();
+  noteBubble = null;
+}
+function showNote(a, content, goThere) {
+  hideNote();
+  const go = document.createElement("button");
+  go.className = "note-go";
+  go.title = "Go to the note in the book";
+  go.textContent = "↗";
+  go.onclick = () => (hideNote(), goThere());
+  const body = document.createElement("div");
+  body.className = "note-text";
+  body.append(...content.childNodes.length && content.tagName !== "P" ? content.childNodes : [content]);
+  body.querySelectorAll("a[href]").forEach((x) => x.removeAttribute("href"));
+  // What was left of the note's number (". ", ") ") at the start.
+  const first = document.createTreeWalker(body, NodeFilter.SHOW_TEXT).nextNode();
+  if (first) first.data = first.data.replace(/^[\s.:)\]]+/, "");
+  noteBubble = document.createElement("div");
+  noteBubble.className = "note-bubble";
+  noteBubble.setAttribute("role", "note");
+  noteBubble.append(body, go);
+  document.body.append(noteBubble);
+  // Under the number, or above it near the bottom of the window.
+  const r = a.getBoundingClientRect();
+  const w = noteBubble.offsetWidth;
+  const hgt = noteBubble.offsetHeight;
+  const left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8));
+  const below = r.bottom + 8 + hgt < innerHeight - 8;
+  noteBubble.style.left = `${left}px`;
+  noteBubble.style.top = `${below ? r.bottom + 8 : Math.max(8, r.top - 8 - hgt)}px`;
+  noteShownAt = Date.now();
+}
+document.addEventListener("pointerdown", (e) => noteBubble && !noteBubble.contains(e.target) && !e.target.closest?.("a[href]") && hideNote(), true);
+document.addEventListener("keydown", (e) => e.key === "Escape" && hideNote());
+// Scrolling away closes it (not the small moves the page makes by itself as it settles).
+flowBox.addEventListener("scroll", () => noteBubble && Date.now() - noteShownAt > 400 && hideNote(), { passive: true });
 
 // ---------------------------------------------------------------------------
 // The view
@@ -287,13 +334,40 @@ export function createReflow(parsed, { onMove, onLink }) {
   });
   ro.observe(article);
 
-  // Links: places in the book, or web pages (opened in the browser).
+  // Links: places in the book, or web pages (opened in the browser). A footnote number shows
+  // its note in a bubble right there, so you don't lose your place.
   on(article, "click", (e) => {
     const a = e.target.closest("a[href]");
     if (!a) return;
     e.preventDefault();
-    onLink(a.getAttribute("href"));
+    const href = a.getAttribute("href");
+    const note = noteOf(a);
+    if (note) showNote(a, note, () => onLink(href));
+    else onLink(href);
   });
+  function noteOf(a) {
+    const href = a.getAttribute("href");
+    if (!href.startsWith("#") || href.length < 2) return null;
+    const type = `${a.getAttribute("epub:type") || ""} ${a.getAttribute("role") || ""}`;
+    const label = a.textContent.trim();
+    const looksLikeNote = /noteref/.test(type) || a.closest("sup") || /^[\[(]?([\d]{1,3}|[*†‡§¶]+|[a-z])[\])]?$/i.test(label);
+    if (!looksLikeNote) return null;
+    const target = document.getElementById(href.slice(1));
+    if (!target || !article.contains(target) || target.classList.contains("bc-chapter")) return null;
+    // The note itself: the target if it is a block, else the paragraph (or list item) holding it.
+    const box = target.matches("aside, li, p, dd, div, section, blockquote, td") ? target : target.closest("aside, li, p, dd, div, blockquote, td");
+    if (!box || box.classList.contains("bc-chapter") || box.contains(a)) return null;
+    const copy = box.cloneNode(true);
+    copy.removeAttribute("id");
+    copy.querySelectorAll("[id]").forEach((x) => x.removeAttribute("id"));
+    // The note's own "back" number is not needed in the bubble.
+    copy.querySelectorAll("a[href]").forEach((x) => {
+      if (/^[\[(]?([\d]{1,3}|[*†‡§¶]+|[a-z]|↩︎?|↑|back)[\])\.]?$/i.test(x.textContent.trim())) x.remove();
+    });
+    const text = copy.textContent.trim();
+    if (!text || text.length > 3000) return null;
+    return copy;
+  }
 
   // Pictures can change the height of the page as they come in: wait for them (a moment at most).
   const ready = Promise.race([

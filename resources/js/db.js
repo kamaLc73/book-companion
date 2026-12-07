@@ -1,6 +1,6 @@
 // Tiny IndexedDB wrapper. Everything is stored locally on this computer.
 const DB_NAME = "book-companion";
-const DB_VERSION = 4;
+const DB_VERSION = 5;
 
 let dbPromise = null;
 
@@ -24,6 +24,8 @@ function open() {
       }
       // v4: AI summaries already made, so the same one is never asked for twice.
       if (e.oldVersion < 4) db.createObjectStore("summaries", { keyPath: "id" }).createIndex("bookId", "bookId");
+      // v5: words you know, per language: { id: "<lang>|<word>", lang, word, at } (see words.js)
+      if (e.oldVersion < 5) db.createObjectStore("known", { keyPath: "id" }).createIndex("lang", "lang");
     };
     req.onsuccess = () => {
       clearTimeout(timer);
@@ -118,7 +120,7 @@ const defaults = {
   version: SETTINGS_VERSION,
   theme: "night",
   brightness: 100,
-  bookLanguage: "en",
+  bookLanguage: "auto", // "auto": each book's language is found from its own words
   targetLanguage: (navigator.language || "en").slice(0, 2) === "en" ? "fr" : (navigator.language || "en").slice(0, 2),
   translator: "mymemory",
   myMemoryEmail: "",
@@ -132,10 +134,16 @@ const defaults = {
   panel: false,
   sidebarWidth: 296, // side panels can be dragged wider or narrower
   panelWidth: 320,
+  markNewWords: false, // tint words you don't know yet (Words tab)
+  aiPrompts: [], // your own quick buttons in Ask: [{ label, prompt }]
+  recapOnReturn: true, // "Previously in this book" when you come back after a few days
   flowSize: 19, // EPUB as flowing text: size (px), line spacing, column width (px), font
   flowLine: 1.6,
   flowWidth: 720,
   flowFont: "book",
+  flowWords: 0, // extra space between words (em)
+  flowWeight: "book", // "bold": thicker letters
+  flowAlign: "book", // "left" or "justify" instead of the book's own
   // Desktop app: a copy of the whole library saved once a day.
   autoBackup: true,
   autoBackupDir: "", // empty: Documents\Book Companion backups
@@ -160,6 +168,9 @@ if (stored && (stored.version || 1) < 2) {
 }
 
 export const settings = { ...defaults, ...(stored || {}) };
+// "English" used to be the starting value, so French or Arabic books were looked up and read as
+// English. Unless English was picked on purpose, each book's own language is used now.
+if (settings.bookLanguage === "en" && !settings.bookLanguageChosen) settings.bookLanguage = "auto";
 localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
 
 export function saveSettings(patch = {}) {
