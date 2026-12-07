@@ -1,94 +1,140 @@
 <!doctype html>
-<html lang="en" data-ui="light">
+<html lang="en" data-ui="dark">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Book Companion</title>
   <link rel="stylesheet" href="vendor/pdfjs/pdf_viewer.css" />
-  <link rel="stylesheet" href="css/app.css" />
+  <script>
+    // Load this version's files every time, never a copy the browser engine kept from an older version.
+    (function () {
+      var v = Date.now();
+      var files = ["/js/app.js", "/js/db.js", "/js/services.js", "/js/themes.js", "/js/zip.js", "/vendor/pdfjs/pdf.mjs", "/vendor/pdfjs/pdf_viewer.mjs"];
+      var map = { imports: {} };
+      files.forEach(function (f) { map.imports[f] = f + "?v=" + v; });
+      document.write('<script type="importmap">' + JSON.stringify(map) + "<\/script>");
+      document.write('<link rel="stylesheet" href="css/app.css?v=' + v + '" />');
+      window.__bcV = v;
+    })();
+  </script>
 </head>
 <body>
-  <!-- Icon sprite -->
+  <!-- Icon sprite. A few shapes are adapted from Feather (MIT) and Lucide (ISC). -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <defs>
       <symbol id="i-open" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
       <symbol id="i-library" viewBox="0 0 24 24"><path d="M4 4h4v16H4zM10 4h4v16h-4zM16.5 5l3.5-1 3 15-3.5 1z"/></symbol>
-      <symbol id="i-sidebar" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM9 4v16"/></symbol>
-      <symbol id="i-panel" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM15 4v16"/></symbol>
-      <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
-      <symbol id="i-fwd" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+      <symbol id="i-sidebar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M5.5 8h1.5M5.5 11h1.5M5.5 14h1.5"/></symbol>
+      <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></symbol>
+      <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+      <symbol id="i-redo" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></symbol>
       <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
       <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
       <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></symbol>
       <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></symbol>
-      <symbol id="i-theme" viewBox="0 0 24 24"><path d="M4 19L10 5l6 14M6.5 14h7M17 19l2.5-6 2.5 6"/></symbol>
+      <symbol id="i-theme" viewBox="0 0 24 24"><path d="M3 19L9 5l6 14M5.5 14h7M16 19l2.5-6 2.5 6M17 17h3"/></symbol>
       <symbol id="i-speak" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></symbol>
-      <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/></symbol>
-      <symbol id="i-ruler" viewBox="0 0 24 24"><path d="M3 9h18v6H3zM7 9v3M11 9v3M15 9v3M19 9v3"/></symbol>
+      <symbol id="i-headphones" viewBox="0 0 24 24"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1v-6h3zM3 19a2 2 0 0 0 2 2h1v-6H3z"/></symbol>
+      <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/></symbol>
+      <symbol id="i-linefocus" viewBox="0 0 24 24"><path d="M5 5h14M5 19h14" opacity=".45"/><rect x="2.5" y="9" width="19" height="6" rx="1.5"/></symbol>
       <symbol id="i-focus" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
-      <symbol id="i-auto" viewBox="0 0 24 24"><path d="M12 4v14M6 12l6 6 6-6"/></symbol>
-      <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></symbol>
+      <symbol id="i-autoscroll" viewBox="0 0 24 24"><path d="M7 5l5 5 5-5M7 12l5 5 5-5"/></symbol>
+      <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></symbol>
+      <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+      <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></symbol>
       <symbol id="i-translate" viewBox="0 0 24 24"><path d="M3 5h10M8 3v2M5 5c1 4 4 7 7 8M11 5c-1 4-4 7-7 8M13 21l4-9 4 9M14.5 18h5"/></symbol>
       <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5M8 7h7"/></symbol>
       <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></symbol>
+      <symbol id="i-highlighter" viewBox="0 0 24 24"><path d="M9 11l-6 6v3h9l3-3"/><path d="M22 12l-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></symbol>
       <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16zM14 6l3 3"/></symbol>
       <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></symbol>
       <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
       <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
-      <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-listadd" viewBox="0 0 24 24"><path d="M3 6h13M3 12h8M3 18h8M18 12v8M14 16h8"/></symbol>
+      <symbol id="i-cards" viewBox="0 0 24 24"><rect x="3" y="7" width="14" height="13" rx="2"/><path d="M7 4h12a2 2 0 0 1 2 2v10"/></symbol>
       <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
-      <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+      <symbol id="i-sun-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 5.5v1M12 17.5v1M5.5 12h1M17.5 12h1"/></symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+      <symbol id="i-chev-up" viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></symbol>
+      <symbol id="i-chev-down" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></symbol>
+      <symbol id="i-chev-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+      <symbol id="i-chev-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+      <symbol id="i-backup" viewBox="0 0 24 24"><path d="M4 7h16v13H4zM3 4h18v3H3zM12 10v7M9 14l3 3 3-3"/></symbol>
+      <symbol id="i-restore" viewBox="0 0 24 24"><path d="M4 7h16v13H4zM3 4h18v3H3zM12 17v-7M9 13l3-3 3 3"/></symbol>
+      <symbol id="i-fullscreen" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+      <symbol id="i-ocr" viewBox="0 0 24 24"><path d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4M8 9h8M8 12h8M8 15h5"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+      <symbol id="i-note" viewBox="0 0 24 24"><path d="M5 4h14v10l-6 6H5z"/><path d="M13 20v-6h6"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z" fill="currentColor"/></symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></symbol>
+      <symbol id="i-skip-back" viewBox="0 0 24 24"><path d="M6 5v14M18 6l-9 6 9 6z"/></symbol>
+      <symbol id="i-skip-fwd" viewBox="0 0 24 24"><path d="M18 5v14M6 6l9 6-9 6z"/></symbol>
     </defs>
   </svg>
 
   <div id="app" class="no-book">
-    <!-- Top toolbar -->
+    <!-- Top toolbar: only what you use while reading -->
     <header id="toolbar">
-      <div class="group">
+      <!-- Left: find your way (menu, library, contents, search, bookmarks) -->
+      <div class="group left">
         <button class="icon" id="btn-library" title="Library (Ctrl+L)"><svg><use href="#i-library"/></svg></button>
-        <button class="icon" id="btn-open" title="Open PDF (Ctrl+O)"><svg><use href="#i-open"/></svg></button>
-        <button class="icon book-only" id="btn-sidebar" title="Contents, bookmarks & notes"><svg><use href="#i-sidebar"/></svg></button>
-        <span class="sep book-only"></span>
-        <button class="icon book-only" id="btn-back" title="Back (Alt+←)" disabled><svg><use href="#i-back"/></svg></button>
-        <button class="icon book-only" id="btn-fwd" title="Forward (Alt+→)" disabled><svg><use href="#i-fwd"/></svg></button>
+        <button class="icon book-only" id="btn-sidebar" title="Contents, bookmarks &amp; notes"><svg><use href="#i-sidebar"/></svg></button>
+        <button class="icon" id="btn-more" title="More"><svg><use href="#i-more"/></svg></button>
+        <button class="icon book-only" id="btn-back" title="Back to where you were (Alt+←)" hidden><svg><use href="#i-undo"/></svg></button>
+        <button class="icon book-only" id="btn-fwd" title="Forward again (Alt+→)" hidden><svg><use href="#i-redo"/></svg></button>
+        <span class="tool-sep book-only"></span>
+        <button class="icon book-only" id="btn-bookmark" title="Bookmark this page (Ctrl+D)"><svg><use href="#i-bookmark"/></svg></button>
+        <div class="search book-only" id="search-box">
+          <button class="icon" id="btn-search" title="Search in book (Ctrl+F)"><svg><use href="#i-search"/></svg></button>
+          <input id="search-input" type="search" placeholder="Search in book" aria-label="Search in book" />
+          <span id="search-count"></span>
+          <button class="icon small find-nav" id="btn-find-prev" title="Previous result (Shift+Enter)" aria-label="Previous result"><svg><use href="#i-chev-up"/></svg></button>
+          <button class="icon small find-nav" id="btn-find-next" title="Next result (Enter)" aria-label="Next result"><svg><use href="#i-chev-down"/></svg></button>
+        </div>
       </div>
 
+      <!-- Center: where you are and how big the page is -->
       <div class="group center book-only">
         <span id="book-title" class="title"></span>
         <span class="page-box">
-          <input id="page-input" type="text" inputmode="numeric" aria-label="Page number" />
-          <span id="page-count">/ 0</span>
+          <input id="page-input" type="text" inputmode="numeric" aria-label="Page number" title="Type a page number and press Enter" />
+          <span id="page-count">of 0</span>
         </span>
-        <span class="sep"></span>
-        <button class="icon" id="btn-zoom-out" title="Zoom out (Ctrl+-)"><svg><use href="#i-minus"/></svg></button>
-        <select id="zoom-select" aria-label="Zoom">
-          <option value="page-width">Fit width</option>
-          <option value="page-fit">Fit page</option>
-          <option value="auto">Auto</option>
-          <option value="0.75">75%</option>
-          <option value="1">100%</option>
-          <option value="1.25">125%</option>
-          <option value="1.5">150%</option>
-          <option value="2">200%</option>
-          <option value="custom" hidden></option>
-        </select>
-        <button class="icon" id="btn-zoom-in" title="Zoom in (Ctrl+=)"><svg><use href="#i-plus"/></svg></button>
+        <span class="zoom-box" title="Zoom (Ctrl + mouse wheel)">
+          <button class="icon small" id="btn-zoom-out" title="Zoom out (Ctrl+-)"><svg><use href="#i-minus"/></svg></button>
+          <select id="zoom-select" aria-label="Zoom">
+            <option value="auto">Auto fit</option>
+            <option value="page-width">Fit width</option>
+            <option value="page-fit">Fit page</option>
+            <option value="0.75">75%</option>
+            <option value="1">100%</option>
+            <option value="1.25">125%</option>
+            <option value="1.5">150%</option>
+            <option value="2">200%</option>
+            <option value="custom" hidden></option>
+          </select>
+          <button class="icon small" id="btn-zoom-in" title="Zoom in (Ctrl+=)"><svg><use href="#i-plus"/></svg></button>
+        </span>
       </div>
 
-      <div class="group right">
-        <div class="search book-only">
-          <svg><use href="#i-search"/></svg>
-          <input id="search-input" type="search" placeholder="Search in book (Ctrl+F)" />
-          <span id="search-count"></span>
-        </div>
-        <button class="icon book-only" id="btn-bookmark" title="Bookmark this page (Ctrl+D)"><svg><use href="#i-bookmark"/></svg></button>
-        <button class="icon book-only" id="btn-read" title="Read aloud from here"><svg><use href="#i-speak"/></svg></button>
-        <button class="icon book-only" id="btn-ruler" title="Reading ruler (R)"><svg><use href="#i-ruler"/></svg></button>
-        <button class="icon book-only" id="btn-autoscroll" title="Auto-scroll (A)"><svg><use href="#i-auto"/></svg></button>
-        <button class="icon book-only" id="btn-focus" title="Focus mode (F)"><svg><use href="#i-focus"/></svg></button>
-        <button class="icon" id="btn-theme" title="Page theme"><svg><use href="#i-theme"/></svg></button>
-        <button class="icon book-only" id="btn-panel" title="Lookup, vocabulary & stats"><svg><use href="#i-panel"/></svg></button>
-        <button class="icon" id="btn-settings" title="Settings"><svg><use href="#i-settings"/></svg></button>
+      <!-- Right: what you do with the page -->
+      <div class="group right book-only">
+        <span class="tool-box" aria-label="Mark up">
+          <button class="icon" data-cmd="pen" title="Pen: write or draw on the page (P)"><svg><use href="#i-pen"/></svg></button>
+          <button class="icon" data-cmd="sticky" title="Add a note on the page (N)"><svg><use href="#i-note"/></svg></button>
+        </span>
+        <span class="tool-box" aria-label="Reading help">
+          <button class="icon book-only" id="btn-read" title="Read aloud from this page or the selected text"><svg><use href="#i-headphones"/></svg></button>
+          <button class="icon" data-cmd="autoscroll" title="Auto-scroll (A)"><svg><use href="#i-autoscroll"/></svg></button>
+          <button class="icon" data-cmd="ruler" title="Reading ruler (R)"><svg><use href="#i-linefocus"/></svg></button>
+        </span>
+        <span class="tool-box" aria-label="View">
+          <button class="icon book-only" id="btn-theme" title="Display: theme, brightness and page layout"><svg><use href="#i-theme"/></svg></button>
+          <button class="icon" data-cmd="focus" title="Focus mode (F)"><svg><use href="#i-focus"/></svg></button>
+        </span>
+        <span class="tool-box">
+          <button class="icon book-only" id="btn-panel" title="Look up, saved words &amp; stats"><svg><use href="#i-panel"/></svg></button>
+        </span>
       </div>
     </header>
     <div id="progress-bar" class="book-only"><div></div></div>
@@ -98,14 +144,17 @@
       <aside id="sidebar" class="book-only">
         <nav class="tabs" data-tabs="sidebar">
           <button data-tab="contents" class="active">Contents</button>
+          <button data-tab="pages">Pages</button>
           <button data-tab="bookmarks">Bookmarks</button>
-          <button data-tab="notes">Notes</button>
+          <button data-tab="notes">Highlights</button>
         </nav>
         <section data-pane="contents" class="pane active"><div id="outline"></div></section>
+        <section data-pane="pages" class="pane"><div id="thumbs"></div></section>
         <section data-pane="bookmarks" class="pane"><div id="bookmark-list"></div></section>
         <section data-pane="notes" class="pane">
-          <div class="pane-actions"><button id="btn-export-notes" class="small"><svg><use href="#i-download"/></svg>Export as Markdown</button></div>
+          <div class="pane-actions"><button id="btn-save-pdf" class="small" title="Save a copy of the book with your highlights, pen marks and notes in it, for any PDF reader">Save to PDF…</button><button id="btn-export-notes" class="small">Export as Markdown…</button></div>
           <div id="notes-list"></div>
+          <div id="pdf-notes"></div>
         </section>
       </aside>
 
@@ -114,34 +163,100 @@
         <div id="viewerContainer" tabindex="0">
           <div id="viewer" class="pdfViewer"></div>
         </div>
+        <button class="flip-nav prev" id="flip-prev" title="Previous page (←)" aria-label="Previous page"><svg><use href="#i-chev-left"/></svg></button>
+        <button class="flip-nav next" id="flip-next" title="Next page (→ or Space)" aria-label="Next page"><svg><use href="#i-chev-right"/></svg></button>
         <div id="dimmer"></div>
-        <div id="ruler" hidden><div class="shade top"></div><div class="shade bottom"></div></div>
+        <div id="ruler" class="book-only" hidden><div class="shade top"></div><div class="shade bottom"></div></div>
         <div id="resume-toast" hidden></div>
-        <div id="speech-bar" hidden>
-          <svg><use href="#i-speak"/></svg><span id="speech-label">Reading…</span>
-          <button id="btn-speech-stop" class="small"><svg><use href="#i-stop"/></svg>Stop</button>
+        <div id="speech-bar" class="book-only" hidden>
+          <button id="sp-prev" class="icon small" title="Previous sentence ([)" aria-label="Previous sentence"><svg><use href="#i-skip-back"/></svg></button>
+          <button id="sp-play" class="icon small" title="Pause (Space)" aria-label="Pause"><svg><use href="#i-pause"/></svg></button>
+          <button id="sp-next" class="icon small" title="Next sentence (])" aria-label="Next sentence"><svg><use href="#i-skip-fwd"/></svg></button>
+          <span id="speech-where"></span>
+          <span id="speech-label"></span>
+          <label class="sp-field">Speed <select id="sp-rate"></select></label>
+          <label class="sp-field">Voice <select id="sp-voice"></select></label>
+          <label class="sp-field">Stop <select id="sp-sleep">
+            <option value="">at the end</option>
+            <option value="page">after this page</option>
+            <option value="chapter">after this chapter</option>
+            <option value="15">in 15 min</option>
+            <option value="30">in 30 min</option>
+            <option value="60">in 1 hour</option>
+          </select></label>
+          <button id="btn-speech-stop" class="small">Stop</button>
         </div>
-        <div id="autoscroll-bar" hidden>
-          <span>Auto-scroll</span>
-          <input id="autoscroll-speed" type="range" min="5" max="150" value="35" aria-label="Scroll speed" />
-          <span class="hint">Space to pause</span>
-          <button id="btn-autoscroll-stop" class="small"><svg><use href="#i-stop"/></svg>Stop</button>
+        <div id="ocr-bar" class="book-only" hidden>
+          <svg><use href="#i-ocr"/></svg><span id="ocr-label"></span>
+          <button id="btn-ocr-page" class="small">This page</button>
+          <button id="btn-ocr-book" class="small primary">Whole book</button>
+          <button id="btn-ocr-stop" class="small">Stop</button>
+          <button id="btn-ocr-close" class="icon small" title="Close" aria-label="Close"><svg><use href="#i-close"/></svg></button>
+        </div>
+        <div id="autoscroll-bar" class="book-only" hidden>
+          <svg><use href="#i-autoscroll"/></svg>
+          <input id="autoscroll-speed" type="range" min="5" max="150" value="35" aria-label="Scroll speed" title="Speed" />
+          <span class="hint">Space pauses</span>
+          <button id="btn-autoscroll-stop" class="small">Stop</button>
+        </div>
+        <div id="draw-bar" class="book-only" hidden>
+          <span class="bar-label">Pen</span>
+          <span id="pen-colors" class="pen-colors"></span>
+          <span id="pen-widths" class="segmented"><button data-w="1.2">Fine</button><button data-w="2.5">Medium</button><button data-w="5">Thick</button></span>
+          <button id="pen-eraser" class="small" title="Erase pen marks: click or drag over them">Eraser</button>
+          <button id="pen-undo" class="small" title="Undo (Ctrl+Z)">Undo</button>
+          <span class="spacer"></span>
+          <span class="hint">Esc or P to stop drawing</span>
+          <button id="pen-done" class="small">Done</button>
         </div>
 
         <!-- Library / welcome screen -->
         <section id="library">
           <div class="library-inner">
-            <div class="hero">
-              <h1>Book Companion</h1>
-              <p>Open a PDF and pick up exactly where you left off. Select any text to translate it, look it up or hear it.</p>
-              <div class="hero-actions">
-                <button id="btn-open-big" class="primary"><svg><use href="#i-open"/></svg>Open a PDF</button>
-                <span class="muted">or drop a file anywhere</span>
-              </div>
+            <div class="lib-head">
+              <h1>Library</h1>
+              <span id="library-count" class="muted"></span>
+              <span class="spacer"></span>
+              <span class="lib-tools" id="library-tools" hidden>
+                <input id="library-search" type="search" placeholder="Search titles, text and notes" aria-label="Search titles, text and notes" />
+                <select id="library-sort" aria-label="Sort books">
+                  <option value="opened">Last opened</option>
+                  <option value="added">Date added</option>
+                  <option value="title">Title</option>
+                  <option value="progress">Progress</option>
+                </select>
+              </span>
+              <button id="btn-find-books" title="Search free books and add them to your library">Find books</button>
+              <button id="btn-open-big">Open book…</button>
             </div>
-            <div id="continue"></div>
-            <h2 id="library-heading" hidden>Your library</h2>
+            <div id="lib-suggest" hidden></div>
+            <nav id="shelf-bar" class="shelf-bar" hidden></nav>
+            <div id="library-nomatch" class="lib-empty" hidden>No books match your search.</div>
+            <div id="library-empty" class="lib-empty" hidden>
+              No books yet.<br />Open a PDF or EPUB book with Ctrl+O, or drag one into this window.
+            </div>
             <div id="book-grid"></div>
+            <div id="library-results" hidden></div>
+            <div id="find-pane" hidden>
+              <form id="find-form" class="find-form">
+                <input id="find-query" type="search" placeholder="Title or author, for example Jane Austen" aria-label="Title or author" />
+                <select id="find-lang" aria-label="Language">
+                  <option value="">Any language</option>
+                  <option value="en">English</option>
+                  <option value="fr">French</option>
+                  <option value="es">Spanish</option>
+                  <option value="de">German</option>
+                  <option value="it">Italian</option>
+                  <option value="pt">Portuguese</option>
+                  <option value="ar">Arabic</option>
+                </select>
+                <button type="submit" class="primary">Search</button>
+                <button type="button" id="btn-find-sources" title="Choose where books come from">Sources…</button>
+              </form>
+              <p class="find-note">Free, legal books whose copyright has ended, from Standard Ebooks, Project Gutenberg and the Internet Archive. Newer books aren't here: buy them as PDF or EPUB and open them with “Open book…”.</p>
+              <div id="find-status" class="find-status"></div>
+              <div id="find-grid"></div>
+            </div>
           </div>
         </section>
       </div>
@@ -149,51 +264,118 @@
       <!-- Right panel -->
       <aside id="panel" class="book-only">
         <nav class="tabs" data-tabs="panel">
-          <button data-tab="lookup" class="active">Lookup</button>
-          <button data-tab="vocab">Vocabulary</button>
+          <button data-tab="lookup" class="active">Look up</button>
+          <button data-tab="vocab">Words</button>
+          <button data-tab="summary">Summary</button>
           <button data-tab="stats">Stats</button>
+          <span class="spacer"></span>
+          <button class="icon close-panel" id="btn-panel-close" title="Close panel"><svg><use href="#i-close"/></svg></button>
         </nav>
         <section data-pane="lookup" class="pane active"><div id="lookup">
-          <div class="empty">Select text in the book, then choose <b>Translate</b>, <b>Define</b> or <b>Wikipedia</b>. Double-click a word to select it.</div>
+          <div class="empty">
+            <p>Select text in the book, or double-click a word, to translate it, look it up in the dictionary or on Wikipedia.</p>
+          </div>
         </div></section>
         <section data-pane="vocab" class="pane">
           <div class="pane-actions">
-            <button id="btn-export-vocab" class="small"><svg><use href="#i-download"/></svg>Export for Anki (CSV)</button>
-            <button id="btn-review" class="small">Review cards</button>
+            <button id="btn-review" class="small">Review</button>
+            <button id="btn-export-vocab" class="small">Export for Anki…</button>
           </div>
           <div id="vocab-list"></div>
         </section>
         <section data-pane="stats" class="pane"><div id="stats"></div></section>
+        <section data-pane="summary" class="pane">
+          <form id="sum-form" class="sum-form">
+            <label>Summarize <select id="sum-what">
+              <option value="chapter">This chapter</option>
+              <option value="page">This page</option>
+              <option value="pages">Pages…</option>
+              <option value="selection">Selected text</option>
+            </select></label>
+            <span id="sum-range" hidden>from <input id="sum-from" type="number" min="1" /> to <input id="sum-to" type="number" min="1" /></span>
+            <div class="button-row">
+              <select id="sum-length" aria-label="Length">
+                <option value="short">Short</option>
+                <option value="medium">Medium</option>
+                <option value="detailed">Detailed</option>
+              </select>
+              <span class="spacer"></span>
+              <button type="button" id="sum-stop" hidden>Stop</button>
+              <button type="submit" id="sum-go" class="primary">Summarize</button>
+            </div>
+          </form>
+          <p id="sum-status" class="muted small-text" aria-live="polite"></p>
+          <div id="sum-out"></div>
+          <div id="sum-actions" class="pane-actions" hidden>
+            <button id="sum-copy" class="small">Copy</button>
+            <button id="sum-note" class="small">Save as note</button>
+          </div>
+          <p class="muted small-text sum-foot"><span id="sum-ai"></span> <button type="button" class="link" id="sum-settings">AI settings…</button></p>
+        </section>
       </aside>
     </main>
-  </div>
 
-  <!-- Floating selection toolbar -->
-  <div id="selection-bar" hidden>
-    <button data-act="translate"><svg><use href="#i-translate"/></svg>Translate</button>
-    <button data-act="define"><svg><use href="#i-book"/></svg>Define</button>
-    <button data-act="wiki"><svg><use href="#i-globe"/></svg>Wikipedia</button>
-    <button data-act="speak"><svg><use href="#i-speak"/></svg></button>
-    <button data-act="highlight" title="Highlight"><svg><use href="#i-pen"/></svg></button>
-    <button data-act="copy" title="Copy"><svg><use href="#i-copy"/></svg></button>
-  </div>
+    <!-- Floating selection toolbar -->
+    <div id="selection-bar" class="book-only" hidden>
+      <button data-act="translate" title="Translate (T)">Translate</button>
+      <button data-act="define" title="Define (D)">Define</button>
+      <button data-act="wiki" title="Wikipedia (W)">Wikipedia</button>
+      <span class="bar-sep"></span>
+      <button data-act="highlight" title="Highlight (H)">Highlight</button>
+      <button data-act="speak" title="Read aloud">Listen</button>
+      <button data-act="copy" title="Copy (Ctrl+C)">Copy</button>
+      <button data-act="summarize" title="Summarize with AI">Summarize</button>
+    </div>
 
-  <!-- Theme popover -->
-  <div id="theme-pop" class="popover" hidden>
-    <div class="pop-title">Page theme</div>
-    <div id="theme-swatches"></div>
-    <label class="slider-row">
-      <span>☼</span>
-      <input id="brightness" type="range" min="40" max="100" aria-label="Brightness" />
-      <span class="big">☀</span>
-    </label>
-    <p class="muted small-text">Themes recolor text and drawings. Photos keep their colors.</p>
+    <!-- Display popover (like the "Aa" menu of e-readers) -->
+    <div id="theme-pop" class="popover" hidden>
+      <div class="pop-title">Theme</div>
+      <div id="theme-swatches"></div>
+      <div class="pop-title">Brightness</div>
+      <label class="slider-row">
+        <svg><use href="#i-sun-sm"/></svg>
+        <input id="brightness" type="range" min="40" max="100" aria-label="Brightness" />
+        <svg><use href="#i-sun"/></svg>
+      </label>
+      <div class="book-only">
+        <div class="pop-title">Reading</div>
+        <div class="segmented" id="view-modes" role="radiogroup" aria-label="Reading view">
+          <button data-view="scroll" role="radio" title="Scroll through the book continuously">Scroll</button>
+          <button data-view="flip" role="radio" title="One page at a time, turn pages like a book (F2)">Flip pages</button>
+        </div>
+        <div class="pop-title">Pages</div>
+        <div class="segmented" id="spread-modes" role="radiogroup" aria-label="Page layout">
+          <button data-spread="0" role="radio" title="One page at a time">One page</button>
+          <button data-spread="1" role="radio" title="Two pages side by side">Two pages</button>        </div>
+      </div>
+      <p class="muted small-text">Themes recolor text and line art. Images keep their colors.</p>
+    </div>
+
+    <!-- More menu -->
+    <div id="more-pop" class="popover menu" hidden>
+      <button data-cmd="open"><svg><use href="#i-open"/></svg>Open book…<kbd>Ctrl+O</kbd></button>
+      <hr />
+      <button data-cmd="fullscreen" class="toggle"><svg><use href="#i-fullscreen"/></svg>Full screen<kbd>F11</kbd></button>
+      <button data-cmd="ocr" class="book-only desktop-only"><svg><use href="#i-ocr"/></svg>Recognize text…</button>
+      <button data-cmd="saveHighlights" class="book-only"><svg><use href="#i-open"/></svg>Save highlights and notes to PDF…</button>
+      <hr />
+      <button data-cmd="backup"><svg><use href="#i-backup"/></svg>Back up library…</button>
+      <button data-cmd="restore"><svg><use href="#i-restore"/></svg>Restore from backup…</button>
+      <hr />
+      <button data-cmd="shortcuts"><svg><use href="#i-keyboard"/></svg>Keyboard shortcuts<kbd>?</kbd></button>
+      <button data-cmd="settings"><svg><use href="#i-settings"/></svg>Settings</button>
+    </div>
   </div>
 
   <!-- Settings dialog -->
   <dialog id="settings-dialog">
     <form method="dialog" id="settings-form">
-      <h2>Settings</h2>
+      <div class="dialog-head">
+        <h2>Settings</h2>
+        <span id="settings-saved" class="muted small-text" aria-live="polite"></span>
+        <button value="close" class="icon" id="settings-close" title="Close (Esc)" aria-label="Close" formnovalidate><svg><use href="#i-close"/></svg></button>
+      </div>
+      <div class="dialog-body" tabindex="-1" autofocus>
       <fieldset>
         <legend>Languages</legend>
         <label>Book language <select name="bookLanguage"></select></label>
@@ -202,11 +384,45 @@
       <fieldset>
         <legend>Translation service</legend>
         <label><input type="radio" name="translator" value="mymemory" /> MyMemory (free, no account)</label>
-        <label class="indent">Email for a bigger free quota (optional) <input name="myMemoryEmail" type="email" placeholder="you@example.com" /></label>
+        <label class="indent" title="Giving an email raises the free daily limit">Email (optional) <input name="myMemoryEmail" type="email" placeholder="you@example.com" /></label>
         <label><input type="radio" name="translator" value="libre" /> LibreTranslate (your own or a hosted server)</label>
         <label class="indent">Server URL <input name="libreUrl" type="url" placeholder="https://libretranslate.example.com" /></label>
-        <label class="indent">API key (if the server needs one) <input name="libreKey" type="password" autocomplete="off" /></label>
+        <label class="indent">API key (optional) <input name="libreKey" type="password" autocomplete="off" /></label>
         <p class="muted small-text">Only text you choose to translate is sent to the service.</p>
+      </fieldset>
+      <fieldset id="ai-settings">
+        <legend>AI summaries</legend>
+        <label>AI <select name="aiProvider">
+          <option value="">Off</option>
+          <optgroup label="On this computer (free, private)">
+            <option value="ollama">Ollama</option>
+            <option value="lmstudio">LM Studio</option>
+          </optgroup>
+          <optgroup label="Online (API key)">
+            <option value="anthropic">Claude (Anthropic)</option>
+            <option value="openai">OpenAI</option>
+            <option value="gemini">Google Gemini</option>
+            <option value="openrouter">OpenRouter (many models)</option>
+            <option value="groq">Groq</option>
+            <option value="mistral">Mistral</option>
+            <option value="deepseek">DeepSeek</option>
+          </optgroup>
+          <option value="custom">Other (OpenAI-compatible address)</option>
+        </select></label>
+        <div class="ai-fields">
+          <label class="indent">Address <input name="aiUrl" type="url" autocomplete="off" /></label>
+          <label class="indent ai-key">API key <input name="aiKey" type="password" autocomplete="off" /></label>
+          <label class="indent">Model <input name="aiModel" type="text" list="ai-models" autocomplete="off" placeholder="Choose or type a model name" /></label>
+          <datalist id="ai-models"></datalist>
+          <label class="indent">Write summaries in <select name="aiLanguage"></select></label>
+          <div class="button-row indent">
+            <button type="button" id="ai-find-models">Find models</button>
+            <button type="button" id="ai-test">Test</button>
+            <button type="button" class="link" id="ai-get-key" hidden>Get a key</button>
+          </div>
+          <p id="ai-status" class="small-text" aria-live="polite"></p>
+        </div>
+        <p id="ai-note" class="muted small-text"></p>
       </fieldset>
       <fieldset>
         <legend>Read aloud</legend>
@@ -217,22 +433,119 @@
         <legend>Reading goal</legend>
         <label>Minutes per day <input name="dailyGoalMinutes" type="number" min="1" max="600" /></label>
       </fieldset>
-      <div class="dialog-actions">
-        <button value="cancel" formnovalidate>Cancel</button>
-        <button value="save" class="primary">Save</button>
+      <fieldset>
+        <legend>Backup</legend>
+        <p class="muted small-text">One .zip file with your books, reading positions, highlights, notes, bookmarks, saved words, stats and settings.</p>
+        <div class="button-row">
+          <button type="button" data-cmd="backup">Back up library…</button>
+          <button type="button" data-cmd="restore">Restore…</button>
+        </div>
+        <div class="desktop-only auto-backup">
+          <label class="check"><input type="checkbox" name="autoBackup" /> Back up automatically every day</label>
+          <label class="check"><input type="checkbox" name="suggestBooks" /> Suggest books found on the Desktop and in Downloads</label>
+          <label>Open web links in <select name="browser">
+            <option value="default">Windows' default browser</option>
+            <option value="chrome">Google Chrome</option>
+            <option value="edge">Microsoft Edge</option>
+            <option value="firefox">Firefox</option>
+            <option value="brave">Brave</option>
+          </select></label>
+          <label>Keep <select name="autoBackupKeep">
+            <option value="3">the last 3 backups</option>
+            <option value="5">the last 5 backups</option>
+            <option value="10">the last 10 backups</option>
+            <option value="30">the last 30 backups</option>
+          </select></label>
+          <div class="backup-folder"><span class="muted">Folder</span> <code id="auto-backup-dir"></code></div>
+          <div class="button-row">
+            <button type="button" data-cmd="backupFolder">Change folder…</button>
+            <button type="button" data-cmd="openBackupFolder">Open folder</button>
+            <button type="button" data-cmd="backupNow">Back up now</button>
+          </div>
+          <p class="muted small-text" id="auto-backup-status"></p>
+        </div>
+      </fieldset>
+      <p class="muted small-text settings-note">Changes are saved immediately.</p>
       </div>
+    </form>
+  </dialog>
+
+  <!-- Keyboard shortcuts -->
+  <dialog id="sources-dialog" class="wide">
+    <div class="dialog-head">
+      <h2>Book sources</h2>
+      <span class="spacer"></span>
+      <button class="icon" title="Close (Esc)" aria-label="Close" onclick="this.closest('dialog').close()"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <p class="muted small-text">Find books searches every source that is turned on, in this order. If one stops working, the others still answer — turn it off or add another in its place.</p>
+    <div id="sources-list"></div>
+    <form id="source-form" class="source-form">
+      <fieldset>
+        <legend>Add a source</legend>
+        <label>Name <input id="source-name" type="text" maxlength="40" placeholder="For example: My library" /></label>
+        <label>Type
+          <select id="source-kind">
+            <option value="opds">Book catalogue (OPDS): its books appear here, with Add</option>
+            <option value="web">Website: its button opens the site in your browser</option>
+          </select>
+        </label>
+        <label>Search address <input id="source-url" type="url" placeholder="https://…{query}…" /></label>
+        <p id="source-hint" class="muted small-text"></p>
+        <div class="button-row">
+          <input id="source-try" type="text" placeholder="Try with: dickens" aria-label="Words to try" />
+          <button type="button" id="source-test">Test</button>
+          <span class="spacer"></span>
+          <button type="button" id="source-cancel" hidden>Cancel</button>
+          <button type="submit" id="source-save" class="primary">Add</button>
+        </div>
+        <p id="source-test-result" class="small-text" aria-live="polite"></p>
+      </fieldset>
+      <fieldset class="desktop-only">
+        <legend>Downloaded books go to</legend>
+        <div class="button-row">
+          <span id="find-folder" class="folder-path"></span>
+          <span class="spacer"></span>
+          <button type="button" id="find-folder-reset">Use Downloads</button>
+          <button type="button" id="find-folder-change">Change…</button>
+        </div>
+      </fieldset>
+      <p class="muted small-text">Only add sites that offer books legally (free or public-domain books, or your own library). <button type="button" class="link" id="sources-restore">Restore the standard sources</button></p>
+    </form>
+  </dialog>
+  <dialog id="shortcuts-dialog">
+    <form method="dialog">
+      <h2>Keyboard shortcuts</h2>
+      <table class="keys">
+        <tr><td><kbd>Ctrl</kbd> <kbd>O</kbd></td><td>Open a PDF</td></tr>
+        <tr><td><kbd>Ctrl</kbd> <kbd>L</kbd></td><td>Library</td></tr>
+        <tr><td><kbd>Ctrl</kbd> <kbd>F</kbd></td><td>Search in book</td></tr>
+        <tr><td><kbd>Ctrl</kbd> <kbd>D</kbd> or <kbd>B</kbd></td><td>Bookmark this page</td></tr>
+        <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Previous / next page</td></tr>
+        <tr><td><kbd>Alt</kbd> <kbd>←</kbd> <kbd>→</kbd></td><td>Back / forward after a jump</td></tr>
+        <tr><td><kbd>Ctrl</kbd> <kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd></td><td>Zoom in / out / auto fit</td></tr>
+        <tr><td><kbd>2</kbd></td><td>One page / two pages</td></tr>
+        <tr><td><kbd>F2</kbd></td><td>Scroll / flip pages</td></tr>
+        <tr><td><kbd>F11</kbd></td><td>Full screen</td></tr>
+        <tr><td><kbd>Space</kbd> <kbd>Page Down</kbd></td><td>Next page (flip pages)</td></tr>
+        <tr><td><kbd>R</kbd> <kbd>A</kbd> <kbd>F</kbd></td><td>Reading ruler / auto-scroll / focus mode</td></tr>
+        <tr><td><kbd>Space</kbd></td><td>Pause auto-scroll</td></tr>
+        <tr><td><kbd>Space</kbd> <kbd>[</kbd> <kbd>]</kbd></td><td>Reading aloud: pause or resume / previous / next sentence (media keys work too)</td></tr>
+        <tr><td>With text selected: <kbd>T</kbd> <kbd>D</kbd> <kbd>W</kbd> <kbd>H</kbd></td><td>Translate / define / Wikipedia / highlight</td></tr>
+        <tr><td><kbd>Esc</kbd></td><td>Close menus, leave focus mode</td></tr>
+      </table>
+      <div class="dialog-actions"><button value="close">Close</button></div>
     </form>
   </dialog>
 
   <!-- Note editor -->
   <dialog id="note-dialog">
     <form method="dialog">
-      <h2>Note</h2>
+      <h2>Highlight</h2>
       <blockquote id="note-quote"></blockquote>
       <div id="note-colors"></div>
-      <textarea id="note-text" rows="5" placeholder="Write a note…"></textarea>
+      <textarea id="note-text" rows="5" placeholder="Note"></textarea>
       <div class="dialog-actions">
-        <button value="delete" class="danger">Delete highlight</button>
+        <button value="delete" class="danger">Delete</button>
         <span class="spacer"></span>
         <button value="cancel">Cancel</button>
         <button value="save" class="primary">Save</button>
@@ -248,16 +561,26 @@
       <span class="spacer"></span>
       <button id="review-again">Again</button>
       <button id="review-reveal" class="primary">Show answer</button>
-      <button id="review-good" class="primary" hidden>Got it</button>
+      <button id="review-good" class="primary" hidden>I knew it</button>
     </div>
   </dialog>
 
-  <input id="file-input" type="file" accept="application/pdf,.pdf" hidden />
+  <!-- Editor for a note placed on a page -->
+  <div id="sticky-pop" class="popover" hidden>
+    <textarea id="sticky-text" rows="5" placeholder="Write a note" aria-label="Note"></textarea>
+    <div class="pop-actions"><button id="sticky-delete" class="small">Delete</button><span class="spacer"></span><button id="sticky-done" class="small">Done</button></div>
+  </div>
+  <input id="file-input" type="file" accept="application/pdf,.pdf,application/epub+zip,.epub" hidden />
+  <input id="backup-input" type="file" accept=".zip,application/zip" hidden />
   <div id="toast" hidden></div>
 
   <script src="/__neutralino_globals.js"></script>
-  <script src="js/neutralino.js"></script>
-  <script src="js/native.js"></script>
-  <script type="module" src="js/app.js"></script>
+  <script>
+    document.write('<script src="js/native.js?v=' + window.__bcV + '"><\/script>');
+    document.write('<script src="js/launcher.js?v=' + window.__bcV + '"><\/script>');
+  </script>
+  <script type="module">
+    if (!window.__bcLauncher) import("./js/app.js");
+  </script>
 </body>
 </html>

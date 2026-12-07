@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- Book Companion: an open book with a ribbon marker. Flat, four colors, readable at 16 px. -->
+  <!-- cover, showing around the pages -->
+  <path d="M14 76Q72 58 128 80Q184 58 242 76V220Q184 204 128 226Q72 204 14 220Z" fill="#24466e"/>
+  <!-- page block thickness -->
+  <path d="M24 72Q78 54 124 74V214Q78 198 24 212Z" fill="#ddd0b0"/>
+  <path d="M132 74Q178 54 232 72V212Q178 198 132 214Z" fill="#ddd0b0"/>
+  <!-- top pages -->
+  <path d="M28 62Q80 44 124 66V204Q80 188 28 202Z" fill="#f7f0de"/>
+  <path d="M132 66Q176 44 228 62V202Q176 188 132 204Z" fill="#f7f0de"/>
+  <!-- gutter -->
+  <path d="M128 72V214" stroke="#1a3352" stroke-width="6"/>
+  <!-- text lines -->
+  <g fill="none" stroke="#b3a37c" stroke-width="7" stroke-linecap="round">
+    <path d="M46 94Q78 84 108 98"/>
+    <path d="M46 120Q78 110 108 124"/>
+    <path d="M46 146Q78 136 108 150"/>
+    <path d="M46 172Q70 164 90 172"/>
+    <path d="M148 100Q160 93 174 91"/>
+    <path d="M150 124Q180 112 210 120"/>
+    <path d="M150 150Q180 138 210 146"/>
+    <path d="M150 176Q170 166 188 168"/>
+  </g>
+  <!-- ribbon marker -->
+  <path d="M184 36H214V116L199 102L184 116Z" fill="#e0782a"/>
+</svg>

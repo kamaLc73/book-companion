@@ -1,31 +1,59 @@
 // Tiny IndexedDB wrapper. Everything is stored locally on this computer.
 const DB_NAME = "book-companion";
-const DB_VERSION = 1;
+const DB_VERSION = 3;
 
 let dbPromise = null;
 
 function open() {
   if (dbPromise) return dbPromise;
   dbPromise = new Promise((resolve, reject) => {
+    // Storage held by another window can make this wait forever: give up after a while (and try again later).
+    const timer = setTimeout(() => reject(new Error("The library is busy.")), 6000);
     const req = indexedDB.open(DB_NAME, DB_VERSION);
-    req.onupgradeneeded = () => {
+    req.onupgradeneeded = (e) => {
       const db = req.result;
-      // books: metadata + reading position. files: the PDF bytes (kept apart so listing books stays fast).
-      db.createObjectStore("books", { keyPath: "id" });
-      db.createObjectStore("files", { keyPath: "id" });
-      const hl = db.createObjectStore("highlights", { keyPath: "id" });
-      hl.createIndex("bookId", "bookId");
-      const bm = db.createObjectStore("bookmarks", { keyPath: "id" });
-      bm.createIndex("bookId", "bookId");
-      const vocab = db.createObjectStore("vocab", { keyPath: "id" });
-      vocab.createIndex("bookId", "bookId");
-      // stats: one row per day, { day: "2026-12-06", seconds, pages: [..], books: {...} }
-      db.createObjectStore("stats", { keyPath: "day" });
+      if (e.oldVersion < 1) createV1(db);
+      // v2: text recognized in scanned pages, one row per page: { id: "<bookId>#<page>", bookId, page, lines }
+      if (e.oldVersion < 2) db.createObjectStore("ocr", { keyPath: "id" }).createIndex("bookId", "bookId");
+      if (e.oldVersion < 3) {
+        // v3: the text of every page, for searching all books at once: { id: bookId, pages: [text, ...] }
+        db.createObjectStore("texts", { keyPath: "id" });
+        // Pen strokes and sticky notes drawn on pages.
+        db.createObjectStore("ink", { keyPath: "id" }).createIndex("bookId", "bookId");
+        db.createObjectStore("stickies", { keyPath: "id" }).createIndex("bookId", "bookId");
+      }
     };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      clearTimeout(timer);
+      const db = req.result;
+      // A newer version of the app wants to upgrade the library: step aside instead of blocking it.
+      db.onversionchange = () => db.close();
+      resolve(db);
+    };
+    req.onerror = () => {
+      clearTimeout(timer);
+      reject(req.error);
+    };
+    req.onblocked = () => console.warn("Library upgrade is waiting for another Book Companion window to close.");
+  }).catch((e) => {
+    dbPromise = null; // try again on the next call
+    throw e;
   });
   return dbPromise;
+}
+
+function createV1(db) {
+  // books: metadata + reading position. files: the PDF bytes (kept apart so listing books stays fast).
+  db.createObjectStore("books", { keyPath: "id" });
+  db.createObjectStore("files", { keyPath: "id" });
+  const hl = db.createObjectStore("highlights", { keyPath: "id" });
+  hl.createIndex("bookId", "bookId");
+  const bm = db.createObjectStore("bookmarks", { keyPath: "id" });
+  bm.createIndex("bookId", "bookId");
+  const vocab = db.createObjectStore("vocab", { keyPath: "id" });
+  vocab.createIndex("bookId", "bookId");
+  // stats: one row per day, { day: "2026-12-06", seconds, pages: [..], books: {...} }
+  db.createObjectStore("stats", { keyPath: "day" });
 }
 
 function wrap(req) {
@@ -53,6 +81,9 @@ export const db = {
   async all(name) {
     return wrap((await store(name)).getAll());
   },
+  async keys(name) {
+    return wrap((await store(name)).getAllKeys());
+  },
   async byBook(name, bookId) {
     return wrap((await store(name)).index("bookId").getAll(bookId));
   },
@@ -63,8 +94,26 @@ export const uid = () =>
 
 // Small synchronous settings kept in localStorage.
 const SETTINGS_KEY = "bc.settings";
+const SETTINGS_VERSION = 2;
 const defaults = {
-  theme: "original",
+  librarySort: "opened",
+  findSources: null, // Find books sources, in order (null = the standard ones)
+  findFolder: "", // where downloaded books go ("" = Downloads)
+  browser: "default", // web links open in: default, chrome, edge, firefox, brave
+  aiProvider: "", // AI summaries: "" (off), anthropic, openai, gemini, openrouter, groq, mistral, deepseek, ollama, lmstudio, custom
+  aiUrl: "", // "" = the provider's usual address
+  aiKey: "", // kept on this computer only (not in backups)
+  aiModel: "",
+  aiLanguage: "target", // "target" (Translate into), "book", or a language code
+  aiLength: "medium",
+  suggestBooks: true, // offer books found on the Desktop and in Downloads
+  suggestDismissed: [], // "name|size" of files you said are not books
+  libraryShelf: "all", // all, reading, finished, or "shelf:<name>"
+  shelves: [], // shelf names, kept even while empty
+  penColor: "red",
+  penWidth: 2.5,
+  version: SETTINGS_VERSION,
+  theme: "night",
   brightness: 100,
   bookLanguage: "en",
   targetLanguage: (navigator.language || "en").slice(0, 2) === "en" ? "fr" : (navigator.language || "en").slice(0, 2),
@@ -76,20 +125,33 @@ const defaults = {
   rate: 1,
   dailyGoalMinutes: 20,
   ruler: false,
-  sidebar: true,
-  panel: true,
+  sidebar: false,
+  panel: false,
+  // Desktop app: a copy of the whole library saved once a day.
+  autoBackup: true,
+  autoBackupDir: "", // empty: Documents\Book Companion backups
+  autoBackupKeep: 5,
+  lastAutoBackup: 0,
 };
 
-export const settings = {
-  ...defaults,
-  ...(() => {
-    try {
-      return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {};
-    } catch {
-      return {};
-    }
-  })(),
-};
+const stored = (() => {
+  try {
+    return JSON.parse(localStorage.getItem(SETTINGS_KEY));
+  } catch {
+    return null;
+  }
+})();
+
+// v2: dark theme and a clean reading view (side panels closed) by default.
+if (stored && (stored.version || 1) < 2) {
+  if (!stored.theme || stored.theme === "original") stored.theme = "night";
+  stored.sidebar = false;
+  stored.panel = false;
+  stored.version = SETTINGS_VERSION;
+}
+
+export const settings = { ...defaults, ...(stored || {}) };
+localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
 
 export function saveSettings(patch = {}) {
   Object.assign(settings, patch);

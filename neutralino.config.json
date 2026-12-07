@@ -10,8 +10,31 @@
   "enableServer": true,
   "enableNativeAPI": true,
   "tokenSecurity": "one-time",
-  "logging": { "enabled": false, "writeToLogFile": false },
-  "nativeAllowList": ["app.exit", "os.open", "os.showSaveDialog", "filesystem.writeFile", "events.*", "window.*"],
+  "logging": {
+    "enabled": false,
+    "writeToLogFile": false
+  },
+  "nativeAllowList": [
+    "app.exit",
+    "os.open",
+    "os.showSaveDialog",
+    "os.getPath",
+    "os.execCommand",
+    "filesystem.writeFile",
+    "filesystem.writeBinaryFile",
+    "filesystem.readFile",
+    "filesystem.readBinaryFile",
+    "filesystem.getStats",
+    "filesystem.remove",
+    "filesystem.createDirectory",
+    "filesystem.createWatcher",
+    "events.*",
+    "window.*",
+    "os.spawnProcess",
+    "filesystem.readDirectory",
+    "os.showFolderDialog",
+    "os.updateSpawnedProcess"
+  ],
   "modes": {
     "window": {
       "title": "Book Companion",
@@ -19,9 +42,12 @@
       "height": 860,
       "minWidth": 900,
       "minHeight": 600,
-      "center": true,
+      "center": false,
       "enableInspector": false,
-      "exitProcessOnClose": false
+      "exitProcessOnClose": true,
+      "icon": "/resources/icons/appIcon.png",
+      "maximize": true,
+      "useSavedState": false
     }
   },
   "cli": {

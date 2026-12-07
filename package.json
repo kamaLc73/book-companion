@@ -5,14 +5,16 @@
     "setup": "node scripts/copy-vendor.mjs",
     "postinstall": "node scripts/copy-vendor.mjs && neu update",
     "start": "neu run",
-    "build": "neu build --release",
-    "web": "npx --yes http-server resources -p 5180 -c-1"
+    "build": "node scripts/build-exe.mjs",
+    "web": "npx --yes http-server resources -p 5180 -c-1",
+    "register": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/register-windows.ps1"
   },
   "license": "UNLICENSED",
   "description": "Lightweight desktop PDF book reader with translation, dictionary and reading tools",
   "devDependencies": {
     "@neutralinojs/neu": "^11.8.0",
-    "pdfjs-dist": "^6.5.438"
+    "pdfjs-dist": "^6.5.438",
+    "rcedit": "^5.0.2"
   },
   "private": true
 }
