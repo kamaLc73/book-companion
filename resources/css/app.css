@@ -126,9 +126,15 @@ kbd { font: 11px/1 var(--font); color: var(--muted); border: 1px solid var(--bor
 #progress-bar div { height: 100%; width: 0; background: var(--muted); }
 
 /* ---------- Side panels ---------- */
-#sidebar, #panel { width: 296px; background: var(--surface); display: flex; flex-direction: column; min-height: 0; }
-#sidebar { border-right: 1px solid var(--border); }
-#panel { width: 320px; border-left: 1px solid var(--border); }
+#sidebar, #panel { width: 296px; background: var(--surface); display: flex; flex-direction: column; min-height: 0; position: relative; flex: none; }
+#sidebar { width: var(--sidebar-w, 296px); border-right: 1px solid var(--border); }
+#panel { width: var(--panel-w, 320px); border-left: 1px solid var(--border); }
+/* Drag the inner edge of a side panel to make it wider or narrower (double-click: usual size). */
+.resizer { position: absolute; top: 0; bottom: 0; width: 7px; cursor: col-resize; z-index: 20; touch-action: none; }
+#sidebar .resizer { right: -4px; }
+#panel .resizer { left: -4px; }
+.resizer:hover, .resizer.dragging { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+body.resizing, body.resizing * { cursor: col-resize !important; user-select: none !important; }
 #app.hide-sidebar #sidebar, #app.hide-panel #panel { display: none; }
 
 .tabs { display: flex; align-items: stretch; gap: 0; height: 36px; padding: 0 6px; border-bottom: 1px solid var(--border); flex: none; overflow-x: auto; scrollbar-width: none; }
@@ -215,6 +221,36 @@ kbd { font: 11px/1 var(--font); color: var(--muted); border: 1px solid var(--bor
 .pdfViewer .page { box-shadow: var(--page-shadow); margin: 0 auto 14px !important; }
 .pdfViewer .spread .page { margin-left: 3px; margin-right: 3px; }
 #dimmer { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; }
+
+/* ---------- EPUB as flowing text (reflow.js) ---------- */
+#flow { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; outline: none; display: none; background: var(--flow-bg, #fff); color: var(--flow-fg, #111); }
+#app.flowing:not(.no-book):not(.show-library) #flow { display: block; }
+#app.flowing #viewerContainer { display: none; }
+#app.flowing .pdf-only, #app:not(.flowing) .flow-only, #app:not(.is-epub) .epub-only { display: none !important; }
+.flow-book { box-sizing: border-box; max-width: var(--flow-width, 720px); margin: 0 auto; padding: 40px 36px 45vh; font-size: var(--flow-size, 19px); line-height: var(--flow-line, 1.6); overflow-wrap: break-word; }
+.flow-book .bc-chapter { display: block; line-height: var(--flow-line, 1.6) !important; margin: 0 0 2.5em !important; padding: 0 !important; max-width: none !important; }
+.flow-book .bc-chapter + .bc-chapter { border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent); padding-top: 2em !important; }
+.flow-book :is(p, li, blockquote, dd, dt, td, div, span, a, em, i, b, strong) { line-height: inherit !important; }
+.flow-book img, .flow-book svg, .flow-book video { max-width: 100% !important; height: auto; }
+.flow-book img { max-height: 85vh; object-fit: contain; }
+.flow-book pre { white-space: pre-wrap; }
+.flow-book table { max-width: 100%; }
+#flow.own-font .flow-book, #flow.own-font .flow-book :not(code, pre, kbd, samp, svg *) { font-family: var(--flow-font) !important; }
+#app.flow-recolor .flow-book, #app.flow-recolor .flow-book * { color: inherit !important; background-color: transparent !important; border-color: color-mix(in srgb, currentColor 25%, transparent) !important; }
+.flow-book a[href] { color: var(--accent) !important; text-decoration: none; }
+.flow-book a[href]:hover { text-decoration: underline; }
+.flow-book ::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+::highlight(bc-find) { background-color: rgba(255, 200, 0, .45); color: inherit; }
+::highlight(bc-find-now) { background-color: rgba(255, 140, 0, .8); color: #000; }
+::highlight(bc-speak) { background-color: color-mix(in srgb, var(--accent) 28%, transparent); }
+::highlight(bc-hl-yellow) { background-color: rgba(255, 214, 10, .45); }
+::highlight(bc-hl-green) { background-color: rgba(52, 199, 89, .38); }
+::highlight(bc-hl-blue) { background-color: rgba(10, 132, 255, .32); }
+::highlight(bc-hl-pink) { background-color: rgba(255, 55, 140, .32); }
+#flow .resume-marker { position: absolute; }
+.flow-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.flow-row > span { width: 58px; flex: none; color: var(--muted); font-size: 12px; }
+.flow-row .segmented { flex: 1; margin: 0; }
 #app.no-book #dimmer { display: none; }
 
 .hl-layer { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
@@ -260,7 +296,6 @@ kbd { font: 11px/1 var(--font); color: var(--muted); border: 1px solid var(--bor
 .resume-marker { position: absolute; height: 0; border-top: 2px solid var(--accent); z-index: 6; pointer-events: none; animation: resume-marker 8s ease forwards; }
 .resume-marker span { position: absolute; left: 8px; top: 4px; background: var(--accent); color: #fff; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
 @keyframes resume-marker { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
-.read-marker { position: absolute; left: -8px; width: 3px; background: var(--accent); z-index: 4; pointer-events: none; }
 
 #ruler { position: absolute; inset: 0; pointer-events: none; }
 #ruler .shade { position: absolute; left: 0; right: 0; background: rgba(0,0,0,.38); }

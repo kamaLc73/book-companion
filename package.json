@@ -7,7 +7,8 @@
     "start": "neu run",
     "build": "node scripts/build-exe.mjs",
     "web": "npx --yes http-server resources -p 5180 -c-1",
-    "register": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/register-windows.ps1"
+    "register": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/register-windows.ps1",
+    "test": "node --test \"tests/*.test.mjs\""
   },
   "license": "UNLICENSED",
   "description": "Lightweight desktop PDF book reader with translation, dictionary and reading tools",
@@ -16,5 +17,6 @@
     "pdfjs-dist": "^6.5.438",
     "rcedit": "^5.0.2"
   },
-  "private": true
+  "private": true,
+  "type": "module"
 }

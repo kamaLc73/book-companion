@@ -11,4 +11,3 @@ resources/js/neutralino.js
 resources/js/neutralino.d.ts
 # never commit books you are reading
 *.pdf
-!samples/sample-book.pdf

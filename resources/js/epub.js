@@ -1,7 +1,6 @@
-// EPUB books. An EPUB is a zip of web pages; here they are joined into one printable page
-// (pictures and fonts included), which the desktop app then prints to a PDF with the Edge
-// engine that comes with Windows. The book then opens like any PDF, so highlights, notes,
-// search, read aloud and the rest all work on it unchanged.
+// EPUB books. An EPUB is a zip of web pages. parseEpub reads them (pictures and fonts put
+// inline) for the flowing-text reader (see reflow.js); epubToHtml joins them into one printable
+// page, which the desktop app can print to a PDF ("fixed pages") with the Edge engine of Windows.
 import { unzip } from "./zip.js";
 
 const MIME = {
@@ -27,10 +26,10 @@ function base64(bytes) {
   return btoa(bin);
 }
 
-// The book's text and pictures as one web page, ready to print. `toc` is the book's own table of
-// contents: [{ title, dest, items }], where dest is the id of the place in the page (also the name
-// of the PDF destination, thanks to the "Contents" page at the end that links to each of them).
-export async function epubToHtml(buffer) {
+// The book's parts: { title, author, toc, css, sections: [{ key, html }], cover }. `toc` is the
+// book's own table of contents: [{ title, dest, items }], where dest is the id of a place in the
+// sections (a section's key "c3", or "c3__note1" inside it).
+export async function parseEpub(buffer) {
   const files = await unzip(buffer);
   const lower = new Map([...files.keys()].map((k) => [k.toLowerCase(), k]));
   const bytesOf = (path) => files.get(path) || files.get(lower.get(path.toLowerCase()));
@@ -130,7 +129,7 @@ export async function epubToHtml(buffer) {
     section.className = `bc-chapter ${body.getAttribute?.("class") || ""}`.trim();
     if (body.getAttribute?.("style")) section.setAttribute("style", body.getAttribute("style"));
     for (const child of [...body.childNodes]) section.append(out.importNode(child, true));
-    sections.push(section.outerHTML);
+    sections.push({ key, html: section.outerHTML });
   }
 
   // Table of contents: the EPUB 3 navigation page, or the older NCX file.
@@ -172,6 +171,19 @@ export async function epubToHtml(buffer) {
     }
   }
 
+  // The cover picture, for the library.
+  const coverItem =
+    [...manifest.values()].find((it) => /\bcover-image\b/.test(it.props)) ||
+    manifest.get([...opf.getElementsByTagNameNS("*", "meta")].find((m) => m.getAttribute("name") === "cover")?.getAttribute("content")) ||
+    null;
+  const cover = coverItem && /^image\//.test(coverItem.type) && bytesOf(coverItem.path) ? dataUrl(coverItem.path) : null;
+
+  return { title, author, toc, css: css.join("\n"), sections, cover };
+}
+
+// The whole book as one web page, ready to print to a PDF.
+export async function epubToHtml(buffer) {
+  const { title, author, toc, css, sections } = await parseEpub(buffer);
   // A real "Contents" page at the end, with a link to every chapter: printing turns each link
   // target into a named place in the PDF, which the reader's Contents panel then uses.
   const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -179,7 +191,7 @@ export async function epubToHtml(buffer) {
   const contents = toc.length ? `<section class="bc-chapter bc-contents"><h2>Contents</h2>${list(toc)}</section>` : "";
 
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title || "Book")}</title>
-<style>${css.join("\n")}</style>
+<style>${css}</style>
 <style>
 @page { size: 5.5in 8.5in; margin: 0.75in 0.65in 0.8in; }
 html, body { margin: 0; padding: 0; background: #fff; }
@@ -193,6 +205,6 @@ pre { white-space: pre-wrap; }
 .bc-contents ul { list-style: none; padding-left: 1.2em; }
 .bc-contents > ul { padding-left: 0; }
 .bc-contents a { color: inherit; text-decoration: none; }
-</style></head><body>${sections.join("\n")}${contents}</body></html>`;
+</style></head><body>${sections.map((s) => s.html).join("\n")}${contents}</body></html>`;
   return { html, title, author, toc };
 }

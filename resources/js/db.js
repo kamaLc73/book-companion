@@ -130,6 +130,12 @@ const defaults = {
   ruler: false,
   sidebar: false,
   panel: false,
+  sidebarWidth: 296, // side panels can be dragged wider or narrower
+  panelWidth: 320,
+  flowSize: 19, // EPUB as flowing text: size (px), line spacing, column width (px), font
+  flowLine: 1.6,
+  flowWidth: 720,
+  flowFont: "book",
   // Desktop app: a copy of the whole library saved once a day.
   autoBackup: true,
   autoBackupDir: "", // empty: Documents\Book Companion backups

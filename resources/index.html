@@ -102,7 +102,7 @@
         </span>
         <span class="zoom-box" title="Zoom (Ctrl + mouse wheel)">
           <button class="icon small" id="btn-zoom-out" title="Zoom out (Ctrl+-)"><svg><use href="#i-minus"/></svg></button>
-          <select id="zoom-select" aria-label="Zoom">
+          <select id="zoom-select" class="pdf-only" aria-label="Zoom">
             <option value="auto">Auto fit</option>
             <option value="page-width">Fit width</option>
             <option value="page-fit">Fit page</option>
@@ -120,8 +120,8 @@
       <!-- Right: what you do with the page -->
       <div class="group right book-only">
         <span class="tool-box" aria-label="Mark up">
-          <button class="icon" data-cmd="pen" title="Pen: write or draw on the page (P)"><svg><use href="#i-pen"/></svg></button>
-          <button class="icon" data-cmd="sticky" title="Add a note on the page (N)"><svg><use href="#i-note"/></svg></button>
+          <button class="icon pdf-only" data-cmd="pen" title="Pen: write or draw on the page (P)"><svg><use href="#i-pen"/></svg></button>
+          <button class="icon pdf-only" data-cmd="sticky" title="Add a note on the page (N)"><svg><use href="#i-note"/></svg></button>
         </span>
         <span class="tool-box" aria-label="Reading help">
           <button class="icon book-only" id="btn-read" title="Read aloud from this page or the selected text"><svg><use href="#i-headphones"/></svg></button>
@@ -144,7 +144,7 @@
       <aside id="sidebar" class="book-only">
         <nav class="tabs" data-tabs="sidebar">
           <button data-tab="contents" class="active">Contents</button>
-          <button data-tab="pages">Pages</button>
+          <button data-tab="pages" class="pdf-only">Pages</button>
           <button data-tab="bookmarks">Bookmarks</button>
           <button data-tab="notes">Highlights</button>
         </nav>
@@ -152,7 +152,7 @@
         <section data-pane="pages" class="pane"><div id="thumbs"></div></section>
         <section data-pane="bookmarks" class="pane"><div id="bookmark-list"></div></section>
         <section data-pane="notes" class="pane">
-          <div class="pane-actions"><button id="btn-save-pdf" class="small" title="Save a copy of the book with your highlights, pen marks and notes in it, for any PDF reader">Save to PDF…</button><button id="btn-export-notes" class="small">Export as Markdown…</button></div>
+          <div class="pane-actions"><button id="btn-save-pdf" class="small pdf-only" title="Save a copy of the book with your highlights, pen marks and notes in it, for any PDF reader">Save to PDF…</button><button id="btn-export-notes" class="small">Export as Markdown…</button></div>
           <div id="notes-list"></div>
           <div id="pdf-notes"></div>
         </section>
@@ -163,6 +163,7 @@
         <div id="viewerContainer" tabindex="0">
           <div id="viewer" class="pdfViewer"></div>
         </div>
+        <div id="flow" tabindex="0" aria-label="Book text"></div>
         <button class="flip-nav prev" id="flip-prev" title="Previous page (←)" aria-label="Previous page"><svg><use href="#i-chev-left"/></svg></button>
         <button class="flip-nav next" id="flip-next" title="Next page (→ or Space)" aria-label="Next page"><svg><use href="#i-chev-right"/></svg></button>
         <div id="dimmer"></div>
@@ -309,7 +310,7 @@
           <div id="sum-out"></div>
           <div id="sum-actions" class="pane-actions" hidden>
             <button id="sum-copy" class="small">Copy</button>
-            <button id="sum-note" class="small">Save as note</button>
+            <button id="sum-note" class="small pdf-only">Save as note</button>
             <button id="sum-redo" class="small" title="Ask the AI again for a new summary" hidden>Redo</button>
           </div>
           <div id="sum-saved"></div>
@@ -340,7 +341,14 @@
         <input id="brightness" type="range" min="40" max="100" aria-label="Brightness" />
         <svg><use href="#i-sun"/></svg>
       </label>
-      <div class="book-only">
+      <div class="flow-only" id="flow-look">
+        <div class="pop-title">Text</div>
+        <div class="flow-row"><span>Size</span><div class="segmented"><button data-flow="size" data-step="-1" title="Smaller text (Ctrl+-)">A−</button><button data-flow="size" data-step="1" title="Bigger text (Ctrl+=)">A+</button></div></div>
+        <div class="flow-row"><span>Spacing</span><div class="segmented" data-flow-set="flowLine"><button data-value="1.35">Tight</button><button data-value="1.6">Normal</button><button data-value="1.9">Loose</button></div></div>
+        <div class="flow-row"><span>Width</span><div class="segmented" data-flow-set="flowWidth"><button data-value="580">Narrow</button><button data-value="720">Normal</button><button data-value="980">Wide</button></div></div>
+        <div class="flow-row"><span>Font</span><div class="segmented" data-flow-set="flowFont"><button data-value="book" title="The book's own fonts">Book</button><button data-value="serif">Serif</button><button data-value="sans">Sans</button><button data-value="dyslexic" title="Wide, plain letters">Plain</button></div></div>
+      </div>
+      <div class="book-only pdf-only">
         <div class="pop-title">Reading</div>
         <div class="segmented" id="view-modes" role="radiogroup" aria-label="Reading view">
           <button data-view="scroll" role="radio" title="Scroll through the book continuously">Scroll</button>
@@ -359,8 +367,9 @@
       <button data-cmd="open"><svg><use href="#i-open"/></svg>Open book…<kbd>Ctrl+O</kbd></button>
       <hr />
       <button data-cmd="fullscreen" class="toggle"><svg><use href="#i-fullscreen"/></svg>Full screen<kbd>F11</kbd></button>
-      <button data-cmd="ocr" class="book-only desktop-only"><svg><use href="#i-ocr"/></svg>Recognize text…</button>
-      <button data-cmd="saveHighlights" class="book-only"><svg><use href="#i-open"/></svg>Save highlights and notes to PDF…</button>
+      <button data-cmd="ocr" class="book-only desktop-only pdf-only"><svg><use href="#i-ocr"/></svg>Recognize text…</button>
+      <button data-cmd="epubLayout" class="book-only epub-only"><svg><use href="#i-open"/></svg><span id="epub-layout-label">Show as fixed pages</span></button>
+      <button data-cmd="saveHighlights" class="book-only pdf-only"><svg><use href="#i-open"/></svg>Save highlights and notes to PDF…</button>
       <hr />
       <button data-cmd="backup"><svg><use href="#i-backup"/></svg>Back up library…</button>
       <button data-cmd="restore"><svg><use href="#i-restore"/></svg>Restore from backup…</button>
