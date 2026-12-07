@@ -12,7 +12,7 @@ import "./words.js";
 import { db, saveSettings, settings, uid } from "./db.js";
 import { THEMES, resolveTheme, themeName } from "./themes.js";
 import { LANGUAGES, languageName } from "./services.js";
-import { $, $$, VENDOR, app, bookLang, bookOpen, container, currentPage, eventBus, h, icon, isDesktop, linkService, openExternal, pageCount, pdfjsLib, pdfjsViewer, placeName, state, toast, viewer } from "./core.js";
+import { $, $$, VENDOR, app, bookLang, bookOpen, container, currentPage, eventBus, goToPage, h, icon, isDesktop, linkService, openExternal, pageCount, pdfjsLib, pdfjsViewer, placeName, state, toast, viewer } from "./core.js";
 import { FLOW_USUAL, applyFlowLook, createReflow, flowBox } from "./reflow.js";
 import { parseEpub } from "./epub.js";
 import { bookLanguage, lookupWiki, lookupWord, renderVocab } from "./lookups.js";
@@ -21,7 +21,7 @@ import { skipSentence, speakText, speech, stopSpeech, togglePauseSpeech } from "
 import { goToFound, renderStats, updateBook } from "./library.js";
 import { renderLibrary, renderSuggestions, scanForBooks, toggleLibrary } from "./finder.js";
 import { aiSettingsFromForm, fillAiSettings, resetSummary } from "./summary.js";
-import { askAboutSelection, recapIfAway, resetAsk, showAskPane } from "./ask.js";
+import { askAboutSelection, openAsk, recapIfAway, resetAsk, showAskPane } from "./ask.js";
 import { markPageKnown } from "./words.js";
 import { checkScanned, hideOcrBar, loadOcr, openOcr, spawn } from "./ocr.js";
 import { autoBackup, backupLibrary, backupNow, chooseBackupFolder, offerRecovery, openBackupFolder, showAutoBackupStatus, waitForLibrary } from "./backup.js";
@@ -1172,6 +1172,16 @@ function runAction(act) {
   if (act !== "speak" && act !== "copy") hideSelectionBar();
 }
 
+// Shift+S: hear the newest answer (Ask tab) or the newest look-up (the word, or the translation).
+function listenLatest() {
+  const askOpen = !app.classList.contains("hide-panel") && $('[data-tab="summary"]').classList.contains("active");
+  const btn = askOpen
+    ? [...$$("#ask-thread .ask-listen button")].at(-1)
+    : $("#lookup .card")?.querySelector('button[title="Pronounce"], button[title="Listen"]');
+  if (btn) return btn.click();
+  toast(askOpen ? "No answer to listen to yet." : "Look up a word first (double-click it), then Shift+S says it.");
+}
+
 export function sentenceAround(page, text) {
   const tl = page && !state.reflow && viewer.getPageView(page - 1)?.div.querySelector(".textLayer");
   const all = ((state.reflow && page ? state.reflow.text(page) : tl?.textContent) || "").replace(/\s+/g, " ");
@@ -1498,13 +1508,25 @@ function fillSettingsForm() {
   f.recapOnReturn.checked = settings.recapOnReturn !== false;
   fillAiSettings(f);
   f.autoBackupKeep.value = String(settings.autoBackupKeep || 5);
+  showRate();
   showAutoBackupStatus();
 }
-export function openSettings() {
+export function openSettings(section) {
   fillSettingsForm();
+  if (section) showSettingsSection(section);
   $("#settings-saved").textContent = "";
   $("#settings-dialog").showModal();
 }
+function showSettingsSection(name) {
+  for (const el of $$("#settings-dialog [data-section]")) el.classList.toggle("active", el.dataset.section === name);
+  $("#settings-form .dialog-body").scrollTop = 0;
+}
+$(".settings-nav").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-section]");
+  if (b) showSettingsSection(b.dataset.section);
+});
+const showRate = () => ($("#rate-val").textContent = `${(+$("#settings-form").rate.value || 1).toFixed(1)}×`);
+$("#settings-form").rate.addEventListener("input", showRate);
 // Settings save themselves as you change them (no Save button to hunt for).
 let settingsSaveTimer = 0;
 let savedNoteTimer = 0;
@@ -1749,6 +1771,9 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "F11") return e.preventDefault(), toggleFullScreen();
   if (ctrl && k === "o") return e.preventDefault(), pickFile();
   if (ctrl && k === "l") return e.preventDefault(), toggleLibrary();
+  // Settings (, or Ctrl+,) and this list of keys (?) work everywhere, library included.
+  if (e.key === "," && (ctrl || (!typing && !e.altKey))) return e.preventDefault(), openSettings();
+  if (e.key === "?" && !typing && !ctrl && !e.altKey) return $("#shortcuts-dialog").showModal();
   if (!bookOpen() || app.classList.contains("show-library")) return; // reading keys only work in the book
   if (ctrl && k === "f") return e.preventDefault(), openSearch();
   if (ctrl && k === "d") return e.preventDefault(), toggleBookmark();
@@ -1777,6 +1802,40 @@ document.addEventListener("keydown", (e) => {
     return;
   }
   if (e.key === "?") return $("#shortcuts-dialog").showModal();
+  // Text selected: one letter does what the bar's buttons do.
+  if (state.selection && !selBar.hidden) {
+    const act = { t: "lookup", d: "lookup", w: "wiki", h: "highlight", i: "ask", q: "ask", c: "copy", s: "speak" }[k];
+    if (act) return e.preventDefault(), runAction(act);
+  }
+  // Moving around
+  if (e.key === "/") return e.preventDefault(), openSearch();
+  if (k === "g") {
+    e.preventDefault();
+    const box = $("#page-input");
+    box.focus();
+    return box.select();
+  }
+  if (e.key === "Home" || e.key === "End") {
+    e.preventDefault();
+    remember();
+    return goToPage(e.key === "Home" ? 1 : pageCount());
+  }
+  if (e.key === "Backspace") return e.preventDefault(), goBack();
+  // Panels and tools
+  if (k === "c") return setSidebar(app.classList.contains("hide-sidebar"));
+  if (k === "l") return setPanel(app.classList.contains("hide-panel"));
+  if (k === "q") {
+    e.preventDefault();
+    openAsk();
+    return $("#ask-input").focus();
+  }
+  if (k === "s" && e.shiftKey) return listenLatest();
+  if (k === "s") return $("#btn-read").click();
+  if (e.key === "=" || e.key === "+" || e.key === "-") {
+    const step = e.key === "-" ? -1 : 1;
+    if (state.reflow) return changeFlowSize(step);
+    return step > 0 ? viewer.increaseScale() : viewer.decreaseScale();
+  }
   if (e.key === " " && auto.on) return e.preventDefault(), (auto.paused = !auto.paused);
   if (state.reflow) {
     // Flowing text: ← → go to the previous / next part of the book; the other keys scroll.
@@ -1801,12 +1860,6 @@ document.addEventListener("keydown", (e) => {
   if (k === "k" && settings.markNewWords) return markPageKnown();
   if (k === "p") return setPen(!pen.on);
   if (k === "n") return setSticky(!sticky.placing);
-  if (state.selection && !selBar.hidden) {
-    if (k === "t" || k === "d") return runAction("lookup");
-    if (k === "w") return runAction("wiki");
-    if (k === "h") return runAction("highlight");
-    if (k === "i") return runAction("ask");
-  }
 });
 
 // ---------------------------------------------------------------------------

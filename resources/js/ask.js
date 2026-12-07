@@ -330,7 +330,7 @@ function showRecap(book, days) {
     body,
     h("div", { class: "recap-foot small-text" },
       h("button", { class: "link", onclick: () => (close(), openAsk()) }, "Open in Ask"),
-      h("button", { class: "link muted", title: "You can switch it back on in Settings", onclick: () => (saveSettings({ recapOnReturn: false }), close(), toast("No more recaps. Switch them back on in Settings › AI.")) }, "Don't show these")));
+      h("button", { class: "link muted", title: "You can switch it back on in Settings", onclick: () => (saveSettings({ recapOnReturn: false }), close(), toast("No more recaps. Switch them back on in Settings › Answers.")) }, "Don't show these")));
   document.body.append(box);
   // At the bottom of the page you're reading, not over the side panels.
   const view = (state.reflow ? flowBox : container).getBoundingClientRect();

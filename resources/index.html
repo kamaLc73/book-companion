@@ -89,7 +89,7 @@
     <header id="toolbar">
       <!-- Left: find your way (menu, library, contents, search, bookmarks) -->
       <div class="group left">
-        <button class="icon book-only" id="btn-sidebar" title="Contents, bookmarks &amp; notes"><svg><use href="#i-sidebar"/></svg></button>
+        <button class="icon book-only" id="btn-sidebar" title="Contents, bookmarks &amp; notes (C)"><svg><use href="#i-sidebar"/></svg></button>
         <button class="icon" id="btn-library" title="Library (Ctrl+L)"><svg><use href="#i-library"/></svg></button>
         <button class="icon" id="btn-more" title="More"><svg><use href="#i-more"/></svg></button>
         <button class="icon book-only" id="btn-back" title="Back to where you were (Alt+←)" hidden><svg><use href="#i-undo"/></svg></button>
@@ -109,7 +109,7 @@
       <div class="group center book-only">
         <span id="book-title" class="title"></span>
         <span class="page-box">
-          <input id="page-input" type="text" inputmode="numeric" aria-label="Page number" title="Type a page number and press Enter" />
+          <input id="page-input" type="text" inputmode="numeric" aria-label="Page number" title="Type a page number and press Enter (G)" />
           <span id="page-count">of 0</span>
         </span>
         <span class="zoom-box" title="Zoom (Ctrl + mouse wheel)">
@@ -136,7 +136,7 @@
           <button class="icon pdf-only" data-cmd="sticky" title="Add a note on the page (N)"><svg><use href="#i-note"/></svg></button>
         </span>
         <span class="tool-box" aria-label="Reading help">
-          <button class="icon book-only" id="btn-read" title="Read aloud from this page or the selected text"><svg><use href="#i-headphones"/></svg></button>
+          <button class="icon book-only" id="btn-read" title="Read aloud from this page or the selected text (S)"><svg><use href="#i-headphones"/></svg></button>
           <button class="icon" data-cmd="autoscroll" title="Auto-scroll (A)"><svg><use href="#i-autoscroll"/></svg></button>
           <button class="icon" data-cmd="ruler" title="Reading ruler (R)"><svg><use href="#i-linefocus"/></svg></button>
         </span>
@@ -145,7 +145,7 @@
           <button class="icon" data-cmd="focus" title="Focus mode (F)"><svg><use href="#i-focus"/></svg></button>
         </span>
         <span class="tool-box">
-          <button class="icon book-only" id="btn-panel" title="Look up, saved words &amp; stats"><svg><use href="#i-panel"/></svg></button>
+          <button class="icon book-only" id="btn-panel" title="Look up, words &amp; Ask (L)"><svg><use href="#i-panel"/></svg></button>
         </span>
       </div>
     </header>
@@ -284,7 +284,7 @@
         <nav class="tabs" data-tabs="panel">
           <button data-tab="lookup" class="active" title="Look up: translate, dictionary, Wikipedia" aria-label="Look up"><svg><use href="#i-translate"/></svg><span class="tab-name">Look up</span></button>
           <button data-tab="vocab" title="Your words" aria-label="Words"><svg><use href="#i-cards"/></svg><span class="tab-name">Words</span></button>
-          <button data-tab="summary" title="Ask about the book (no spoilers)" aria-label="Ask"><svg><use href="#i-ask"/></svg><span class="tab-name">Ask</span></button>
+          <button data-tab="summary" title="Ask about the book, no spoilers (Q)" aria-label="Ask"><svg><use href="#i-ask"/></svg><span class="tab-name">Ask</span></button>
           <button data-tab="stats" title="Reading stats" aria-label="Stats"><svg><use href="#i-chart"/></svg><span class="tab-name">Stats</span></button>
           <span class="spacer"></span>
           <button class="icon close-panel" id="btn-panel-close" title="Close panel"><svg><use href="#i-close"/></svg></button>
@@ -361,9 +361,9 @@
       <button data-act="wiki" title="Wikipedia (W)">Wikipedia</button>
       <span class="bar-sep"></span>
       <button data-act="highlight" title="Highlight (H)">Highlight</button>
-      <button data-act="speak" title="Read aloud">Listen</button>
-      <button data-act="copy" title="Copy (Ctrl+C)">Copy</button>
-      <button data-act="ask" title="Ask about this passage: explain, simplify, who is this, summarize (I)">Ask</button>
+      <button data-act="speak" title="Listen (S)">Listen</button>
+      <button data-act="copy" title="Copy (C)">Copy</button>
+      <button data-act="ask" title="Ask about this passage: explain, simplify, who is this, summarize (Q)">Ask</button>
     </div>
 
     <!-- Display popover (like the "Aa" menu of e-readers) -->
@@ -413,7 +413,7 @@
       <button data-cmd="restore"><svg><use href="#i-restore"/></svg>Restore from backup…</button>
       <hr />
       <button data-cmd="shortcuts"><svg><use href="#i-keyboard"/></svg>Keyboard shortcuts<kbd>?</kbd></button>
-      <button data-cmd="settings"><svg><use href="#i-settings"/></svg>Settings</button>
+      <button data-cmd="settings"><svg><use href="#i-settings"/></svg>Settings<kbd>,</kbd></button>
     </div>
   </div>
 
@@ -425,75 +425,93 @@
         <span id="settings-saved" class="muted small-text" aria-live="polite"></span>
         <button value="close" class="icon" id="settings-close" title="Close (Esc)" aria-label="Close" formnovalidate><svg><use href="#i-close"/></svg></button>
       </div>
+      <div class="settings-wrap">
+      <nav class="settings-nav" aria-label="Settings sections">
+        <button type="button" data-section="languages" class="active"><svg><use href="#i-translate"/></svg>Languages</button>
+        <button type="button" data-section="answers"><svg><use href="#i-ask"/></svg>Answers</button>
+        <button type="button" data-section="voice"><svg><use href="#i-speak"/></svg>Read aloud</button>
+        <button type="button" data-section="reading"><svg><use href="#i-book"/></svg>Reading</button>
+        <button type="button" data-section="backup"><svg><use href="#i-backup"/></svg>Backup</button>
+      </nav>
       <div class="dialog-body" tabindex="-1" autofocus>
-      <fieldset>
-        <legend>Languages</legend>
-        <label>Book language <select name="bookLanguage"></select></label>
-        <label>Translate into <select name="targetLanguage"></select></label>
-        <label class="check"><input type="checkbox" name="autoSaveWords" /> Save words I translate or define to Words automatically</label>
-      </fieldset>
-      <fieldset>
-        <legend>Translation service</legend>
-        <label><input type="radio" name="translator" value="mymemory" /> MyMemory (free, no account)</label>
-        <label class="indent" title="Giving an email raises the free daily limit">Email (optional) <input name="myMemoryEmail" type="email" placeholder="you@example.com" /></label>
-        <label><input type="radio" name="translator" value="libre" /> LibreTranslate (your own or a hosted server)</label>
-        <label class="indent">Server URL <input name="libreUrl" type="url" placeholder="https://libretranslate.example.com" /></label>
-        <label class="indent">API key (optional) <input name="libreKey" type="password" autocomplete="off" /></label>
-        <p class="muted small-text">Only text you choose to translate is sent to the service.</p>
-      </fieldset>
-      <fieldset id="ai-settings">
-        <legend>AI summaries</legend>
-        <label>AI <select name="aiProvider">
-          <option value="">Off</option>
-          <optgroup label="On this computer (free, private)">
-            <option value="ollama">Ollama</option>
-            <option value="lmstudio">LM Studio</option>
-          </optgroup>
-          <optgroup label="Online (API key)">
-            <option value="anthropic">Claude (Anthropic)</option>
-            <option value="openai">OpenAI</option>
-            <option value="gemini">Google Gemini</option>
-            <option value="openrouter">OpenRouter (many models)</option>
-            <option value="groq">Groq</option>
-            <option value="mistral">Mistral</option>
-            <option value="deepseek">DeepSeek</option>
-          </optgroup>
-          <option value="custom">Other (OpenAI-compatible address)</option>
-        </select></label>
-        <div class="ai-fields">
-          <label class="indent">Address <input name="aiUrl" type="url" autocomplete="off" /></label>
-          <label class="indent ai-key">API key <input name="aiKey" type="password" autocomplete="off" /></label>
-          <label class="indent">Model <input name="aiModel" type="text" list="ai-models" autocomplete="off" placeholder="Choose or type a model name" /></label>
-          <datalist id="ai-models"></datalist>
-          <label class="indent">Write summaries in <select name="aiLanguage"></select></label>
-          <label class="check indent"><input type="checkbox" name="recapOnReturn" /> "Previously in this book" when I come back after a few days</label>
-          <div class="button-row indent">
-            <button type="button" id="ai-find-models">Find models</button>
-            <button type="button" id="ai-test">Test</button>
-            <button type="button" class="link" id="ai-get-key" hidden>Get a key</button>
+
+      <section class="set-sec active" data-section="languages">
+        <h3>Languages</h3>
+        <div class="set-group">
+          <label>Book language <select name="bookLanguage"></select></label>
+          <label>Translate into <select name="targetLanguage"></select></label>
+          <label class="check"><input type="checkbox" name="autoSaveWords" /> Save the words I look up to Words</label>
+        </div>
+        <h4>Translation service</h4>
+        <div class="set-group">
+          <div class="seg-radio" role="radiogroup" aria-label="Translation service">
+            <label><input type="radio" name="translator" value="mymemory" /> MyMemory <span class="muted">free</span></label>
+            <label><input type="radio" name="translator" value="libre" /> LibreTranslate</label>
           </div>
-          <p id="ai-status" class="small-text" aria-live="polite"></p>
+          <div class="mm-fields">
+            <label title="Giving an email raises the free daily limit">Email <input name="myMemoryEmail" type="email" placeholder="Optional: raises the daily limit" /></label>
+          </div>
+          <div class="lt-fields">
+            <label>Server <input name="libreUrl" type="url" placeholder="https://libretranslate.example.com" /></label>
+            <label>API key <input name="libreKey" type="password" autocomplete="off" placeholder="Optional" /></label>
+          </div>
+        </div>
+        <p class="muted small-text">Only the text you look up is sent to the service.</p>
+      </section>
+
+      <section class="set-sec" data-section="answers" id="ai-settings">
+        <h3>Answers</h3>
+        <p class="muted small-text sec-intro">For the Ask tab: questions, Who's who, summaries and recaps.</p>
+        <div class="set-group">
+          <label>Service <select name="aiProvider">
+            <option value="">Off</option>
+            <optgroup label="On this computer (free, private)">
+              <option value="ollama">Ollama</option>
+              <option value="lmstudio">LM Studio</option>
+            </optgroup>
+            <optgroup label="Online (API key)">
+              <option value="anthropic">Claude (Anthropic)</option>
+              <option value="openai">OpenAI</option>
+              <option value="gemini">Google Gemini</option>
+              <option value="openrouter">OpenRouter (many models)</option>
+              <option value="groq">Groq</option>
+              <option value="mistral">Mistral</option>
+              <option value="deepseek">DeepSeek</option>
+            </optgroup>
+            <option value="custom">Other (OpenAI-compatible address)</option>
+          </select></label>
+          <div class="ai-fields">
+            <div class="field ai-key"><span>API key</span><div class="with-btn"><input name="aiKey" type="password" autocomplete="off" aria-label="API key" /><button type="button" class="link" id="ai-get-key" hidden>Get a key</button></div></div>
+            <div class="field"><span>Model</span><div class="with-btn"><input name="aiModel" type="text" list="ai-models" autocomplete="off" aria-label="Model" placeholder="Choose or type a model name" /><button type="button" id="ai-find-models" class="small">Find</button></div></div>
+            <datalist id="ai-models"></datalist>
+            <label>Answer in <select name="aiLanguage"></select></label>
+            <details id="ai-advanced"><summary>Address</summary>
+              <label>Address <input name="aiUrl" type="url" autocomplete="off" /></label>
+            </details>
+            <div class="test-row"><button type="button" id="ai-test" class="small">Test</button><p id="ai-status" class="small-text" aria-live="polite"></p></div>
+          </div>
+        </div>
+        <div class="set-group ai-fields">
+          <label class="check"><input type="checkbox" name="recapOnReturn" /> "Previously in this book" when I come back after a few days</label>
         </div>
         <p id="ai-note" class="muted small-text"></p>
-      </fieldset>
-      <fieldset>
-        <legend>Read aloud</legend>
-        <label>Voice <select name="voice"></select></label>
-        <label>Speed <input name="rate" type="range" min="0.6" max="1.8" step="0.1" /></label>
-      </fieldset>
-      <fieldset>
-        <legend>Reading goal</legend>
-        <label>Minutes per day <input name="dailyGoalMinutes" type="number" min="1" max="600" /></label>
-      </fieldset>
-      <fieldset>
-        <legend>Backup</legend>
-        <p class="muted small-text">One .zip file with your books, reading positions, highlights, notes, bookmarks, saved words, stats and settings.</p>
-        <div class="button-row">
-          <button type="button" data-cmd="backup">Back up library…</button>
-          <button type="button" data-cmd="restore">Restore…</button>
+      </section>
+
+      <section class="set-sec" data-section="voice">
+        <h3>Read aloud</h3>
+        <div class="set-group">
+          <label>Voice <select name="voice"></select></label>
+          <label>Speed <span class="range-row"><input name="rate" type="range" min="0.6" max="1.8" step="0.1" /><output id="rate-val"></output></span></label>
         </div>
-        <div class="desktop-only auto-backup">
-          <label class="check"><input type="checkbox" name="autoBackup" /> Back up automatically every day</label>
+        <p class="muted small-text">Languages without a Windows voice use an online voice.</p>
+      </section>
+
+      <section class="set-sec" data-section="reading">
+        <h3>Reading</h3>
+        <div class="set-group">
+          <label>Daily goal <span class="range-row"><input name="dailyGoalMinutes" type="number" min="1" max="600" /><span class="muted">minutes a day</span></span></label>
+        </div>
+        <div class="set-group desktop-only">
           <label class="check"><input type="checkbox" name="suggestBooks" /> Suggest books found on the Desktop and in Downloads</label>
           <label>Open web links in <select name="browser">
             <option value="default">Windows' default browser</option>
@@ -502,22 +520,39 @@
             <option value="firefox">Firefox</option>
             <option value="brave">Brave</option>
           </select></label>
+        </div>
+      </section>
+
+      <section class="set-sec" data-section="backup">
+        <h3>Backup</h3>
+        <p class="muted small-text sec-intro">One .zip file with your books, places, highlights, notes, bookmarks, words, stats and settings.</p>
+        <div class="set-group">
+          <div class="button-row">
+            <button type="button" data-cmd="backup">Back up to a file…</button>
+            <button type="button" data-cmd="restore">Restore from a file…</button>
+          </div>
+        </div>
+        <h4 class="desktop-only">Automatic</h4>
+        <div class="set-group desktop-only auto-backup">
+          <label class="check"><input type="checkbox" name="autoBackup" /> Back up every day</label>
           <label>Keep <select name="autoBackupKeep">
             <option value="3">the last 3 backups</option>
             <option value="5">the last 5 backups</option>
             <option value="10">the last 10 backups</option>
             <option value="30">the last 30 backups</option>
           </select></label>
-          <div class="backup-folder"><span class="muted">Folder</span> <code id="auto-backup-dir"></code></div>
+          <div class="field"><span>Folder</span><code id="auto-backup-dir"></code></div>
           <div class="button-row">
-            <button type="button" data-cmd="backupFolder">Change folder…</button>
-            <button type="button" data-cmd="openBackupFolder">Open folder</button>
-            <button type="button" data-cmd="backupNow">Back up now</button>
+            <button type="button" data-cmd="backupFolder" class="small">Change…</button>
+            <button type="button" data-cmd="openBackupFolder" class="small">Open</button>
+            <button type="button" data-cmd="backupNow" class="small">Back up now</button>
           </div>
           <p class="muted small-text" id="auto-backup-status"></p>
         </div>
-      </fieldset>
-      <p class="muted small-text settings-note">Changes are saved immediately.</p>
+      </section>
+
+      <p class="muted small-text settings-note">Changes are saved as you make them.</p>
+      </div>
       </div>
     </form>
   </dialog>
@@ -566,26 +601,51 @@
   </dialog>
   <dialog id="shortcuts-dialog">
     <form method="dialog">
-      <h2>Keyboard shortcuts</h2>
-      <table class="keys">
-        <tr><td><kbd>Ctrl</kbd> <kbd>O</kbd></td><td>Open a PDF</td></tr>
-        <tr><td><kbd>Ctrl</kbd> <kbd>L</kbd></td><td>Library</td></tr>
-        <tr><td><kbd>Ctrl</kbd> <kbd>F</kbd></td><td>Search in book</td></tr>
-        <tr><td><kbd>Ctrl</kbd> <kbd>D</kbd> or <kbd>B</kbd></td><td>Bookmark this page</td></tr>
-        <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Previous / next page</td></tr>
-        <tr><td><kbd>Alt</kbd> <kbd>←</kbd> <kbd>→</kbd></td><td>Back / forward after a jump</td></tr>
-        <tr><td><kbd>Ctrl</kbd> <kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd></td><td>Zoom in / out / auto fit</td></tr>
-        <tr><td><kbd>2</kbd></td><td>One page / two pages</td></tr>
-        <tr><td><kbd>F2</kbd></td><td>Scroll / flip pages</td></tr>
-        <tr><td><kbd>F11</kbd></td><td>Full screen</td></tr>
-        <tr><td><kbd>Space</kbd> <kbd>Page Down</kbd></td><td>Next page (flip pages)</td></tr>
-        <tr><td><kbd>R</kbd> <kbd>A</kbd> <kbd>F</kbd></td><td>Reading ruler / auto-scroll / focus mode</td></tr>
-        <tr><td><kbd>Space</kbd></td><td>Pause auto-scroll</td></tr>
-        <tr><td><kbd>Space</kbd> <kbd>[</kbd> <kbd>]</kbd></td><td>Reading aloud: pause or resume / previous / next sentence (media keys work too)</td></tr>
-        <tr><td>With text selected: <kbd>T</kbd> <kbd>D</kbd> <kbd>W</kbd> <kbd>H</kbd></td><td>Translate / define / Wikipedia / highlight</td></tr>
-        <tr><td><kbd>Esc</kbd></td><td>Close menus, leave focus mode</td></tr>
-      </table>
-      <div class="dialog-actions"><button value="close">Close</button></div>
+      <div class="dialog-head"><h2>Keyboard shortcuts</h2><button value="close" class="icon" title="Close (Esc)" aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+      <div class="key-groups">
+        <section class="key-group"><h3>Move around</h3><table class="keys">
+          <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Previous / next page</td></tr>
+          <tr><td><kbd>Home</kbd> <kbd>End</kbd></td><td>First / last page</td></tr>
+          <tr><td><kbd>G</kbd></td><td>Go to a page</td></tr>
+          <tr><td><kbd>Backspace</kbd></td><td>Back after a jump (<kbd>Alt</kbd> <kbd>←</kbd> <kbd>Alt</kbd> <kbd>→</kbd> too)</td></tr>
+          <tr><td><kbd>/</kbd> or <kbd>Ctrl</kbd> <kbd>F</kbd></td><td>Search in the book</td></tr>
+          <tr><td><kbd>B</kbd> or <kbd>Ctrl</kbd> <kbd>D</kbd></td><td>Bookmark this page</td></tr>
+        </table></section>
+        <section class="key-group"><h3>Text selected</h3><table class="keys">
+          <tr><td><kbd>T</kbd></td><td>Look up (translate and define)</td></tr>
+          <tr><td><kbd>S</kbd></td><td>Listen</td></tr>
+          <tr><td><kbd>H</kbd></td><td>Highlight</td></tr>
+          <tr><td><kbd>Q</kbd></td><td>Ask about it</td></tr>
+          <tr><td><kbd>W</kbd></td><td>Wikipedia</td></tr>
+          <tr><td><kbd>C</kbd></td><td>Copy</td></tr>
+        </table></section>
+        <section class="key-group"><h3>Panels</h3><table class="keys">
+          <tr><td><kbd>C</kbd></td><td>Contents, bookmarks, highlights</td></tr>
+          <tr><td><kbd>L</kbd></td><td>Look up, words, Ask</td></tr>
+          <tr><td><kbd>Q</kbd></td><td>Ask a question</td></tr>
+          <tr><td><kbd>Ctrl</kbd> <kbd>L</kbd></td><td>Library</td></tr>
+          <tr><td><kbd>,</kbd> or <kbd>Ctrl</kbd> <kbd>,</kbd></td><td>Settings</td></tr>
+          <tr><td><kbd>?</kbd></td><td>This list</td></tr>
+        </table></section>
+        <section class="key-group"><h3>Reading</h3><table class="keys">
+          <tr><td><kbd>S</kbd></td><td>Read aloud / stop</td></tr><tr><td><kbd>Shift</kbd> <kbd>S</kbd></td><td>Listen to the newest look-up or answer</td></tr>
+          <tr><td><kbd>Space</kbd> <kbd>[</kbd> <kbd>]</kbd></td><td>While reading aloud: pause / previous / next sentence</td></tr>
+          <tr><td><kbd>A</kbd> <kbd>R</kbd> <kbd>F</kbd></td><td>Auto-scroll / ruler / focus mode</td></tr>
+          <tr><td><kbd>=</kbd> <kbd>−</kbd></td><td>Bigger / smaller (<kbd>Ctrl</kbd> <kbd>0</kbd> usual size)</td></tr>
+          <tr><td><kbd>K</kbd></td><td>All new words on screen are known</td></tr>
+          <tr><td><kbd>F11</kbd></td><td>Full screen</td></tr>
+        </table></section>
+        <section class="key-group"><h3>PDF only</h3><table class="keys">
+          <tr><td><kbd>2</kbd></td><td>One page / two pages</td></tr>
+          <tr><td><kbd>F2</kbd></td><td>Scroll / flip pages</td></tr>
+          <tr><td><kbd>P</kbd> <kbd>N</kbd></td><td>Pen / note on the page</td></tr>
+          <tr><td><kbd>Ctrl</kbd> <kbd>Z</kbd></td><td>Undo the pen</td></tr>
+        </table></section>
+        <section class="key-group"><h3>Anywhere</h3><table class="keys">
+          <tr><td><kbd>Ctrl</kbd> <kbd>O</kbd></td><td>Open a book</td></tr>
+          <tr><td><kbd>Esc</kbd></td><td>Close menus, leave focus mode</td></tr>
+        </table></section>
+      </div>
     </form>
   </dialog>
 

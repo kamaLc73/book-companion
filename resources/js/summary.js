@@ -67,7 +67,9 @@ function updateAiFields(f) {
   $("#ai-settings").classList.toggle("off", !p);
   f.aiUrl.placeholder = p?.url || "https://…/v1";
   $(".ai-key", f).hidden = !!p?.local;
-  f.aiKey.placeholder = p?.key ? "Required" : "Only if the server asks for one";
+  f.aiKey.placeholder = p?.key ? "Paste your key" : "Only if the server asks for one";
+  // The address is filled in for known services: shown only when you must type one.
+  $("#ai-advanced").open = f.aiProvider.value === "custom";
   $("#ai-get-key").hidden = !p?.keyUrl;
   const list = $("#ai-models");
   if (list.dataset.for !== f.aiProvider.value) {
@@ -77,7 +79,7 @@ function updateAiFields(f) {
   }
   f.aiModel.placeholder = p?.model ? `${p.model} (or Find models)` : "Find models, or type a model name";
   $("#ai-note").textContent = !p
-    ? "Summaries of chapters, pages or selected text, written by an AI you choose."
+    ? "Off: choose a service to ask questions and make summaries."
     : p.local
       ? `Runs on this computer: nothing leaves it. ${p.name.replace(/ \(.*/, "")} must be running with a model downloaded${f.aiProvider.value === "ollama" ? " (for example: ollama pull llama3.2)" : ""}.`
       : `${p.free ? p.free + " " : ""}The text you summarize is sent to this service. Your API key stays on this computer and is never put in backups.`;
@@ -172,8 +174,7 @@ $("#sum-what").onchange = () => {
 };
 $("#sum-length").onchange = () => saveSettings({ aiLength: $("#sum-length").value });
 $("#sum-settings").onclick = () => {
-  openSettings();
-  $("#ai-settings").scrollIntoView({ block: "start" });
+  openSettings("answers");
   if (!settings.aiProvider) $("#settings-form").aiProvider.focus();
 };
 
