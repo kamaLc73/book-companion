@@ -2,6 +2,8 @@
 
 A light desktop reader for PDF and EPUB books on Windows.
 
+![Reading with the contents, a highlight and a word look-up](docs/screenshots/reading.png)
+
 ## Download
 
 Get **BookCompanion.exe** from the [latest release](https://github.com/kamaLc73/book-companion/releases/latest) and double-click it. Nothing to install.
@@ -20,6 +22,16 @@ Windows may say the app is from an unknown publisher: choose **More info → Run
 - Back up your whole library to one file
 
 Press `?` in the app to see the keyboard shortcuts.
+
+## Screenshots
+
+| Ask about the book | Saved words |
+| --- | --- |
+| ![Ask tab with an answer and a chapter summary](docs/screenshots/ask.png) | ![Words tab with saved words](docs/screenshots/words.png) |
+
+![Settings](docs/screenshots/settings.png)
+
+*The book in the screenshots is a short sample story written for this README.*
 
 ## Build it yourself
 
