@@ -149,6 +149,7 @@ const defaults = {
   autoBackupDir: "", // empty: Documents\Book Companion backups
   autoBackupKeep: 5,
   lastAutoBackup: 0,
+  checkUpdates: true, // desktop app: say when a new version is on GitHub
 };
 
 const stored = (() => {

@@ -79,7 +79,12 @@ function speakOnline(text, lang) {
       try {
         name = new Intl.DisplayNames(["en"], { type: "language" }).of(lang) || lang;
       } catch {}
-      toast(`Windows has no ${name} voice, and the online voice could not be reached. Add a voice in Windows Settings › Time & language › Speech.`, 7000);
+      toast(
+        navigator.onLine === false
+          ? `You're offline. Windows has no ${name} voice, so ${name} is read by an online voice, which needs the internet.`
+          : `Windows has no ${name} voice, and the online voice could not be reached. Check your internet connection, or add a ${name} voice in Windows Settings › Time & language › Speech.`,
+        7000,
+      );
     });
   };
   next();

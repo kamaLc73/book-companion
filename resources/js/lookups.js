@@ -49,9 +49,11 @@ function lookupCard(kind, quote) {
       body.textContent = "";
       body.append(...nodes.flat().filter((n) => n != null && n !== false));
     },
-    fail(err) {
+    // The reason in plain words, and "Try again" (for example once the internet is back).
+    fail(err, retry) {
       body.className = "error";
       body.textContent = err?.message || String(err);
+      if (retry) body.append(h("div", { class: "actions" }, h("button", { class: "small", onclick: () => { card.remove(); retry(); } }, "Try again")));
     },
   };
 }
@@ -155,7 +157,7 @@ export async function lookupWord(sel) {
     );
     if (settings.autoSaveWords) save().then(() => markSaved(saveBtn));
   } catch (e) {
-    card.fail(e);
+    card.fail(e, () => lookupWord(sel));
   }
 }
 
@@ -176,7 +178,7 @@ export async function lookupTranslate(sel) {
     );
     if (short && settings.autoSaveWords) save().then(() => markSaved(saveBtn));
   } catch (e) {
-    card.fail(e);
+    card.fail(e, () => lookupTranslate(sel));
   }
 }
 
@@ -196,7 +198,7 @@ export async function lookupWiki(sel) {
         iconBtn("external", "Open on Wikipedia", () => openExternal(w.url), "Wikipedia")),
     );
   } catch (e) {
-    card.fail(e);
+    card.fail(e, () => lookupWiki(sel));
   }
 }
 

@@ -38,7 +38,7 @@ async function saveBinaryFile(name, blob) {
 }
 
 // Settings that only describe this computer's automatic backups stay out of the file.
-const LOCAL_ONLY = ["aiKey", "lastAutoBackup", "lastAutoBackupSaved", "lastAutoBackupSig", "lastAutoBackupPath", "lastAutoBackupError"];
+const LOCAL_ONLY = ["aiKey", "lastAutoBackup", "lastAutoBackupSaved", "lastAutoBackupSig", "lastAutoBackupPath", "lastAutoBackupError", "lastManualBackup", "backupRemindedAt", "firstSeen", "updateCheckedAt", "updateNotified"];
 
 // Everything except the PDF bytes, plus a fingerprint to tell whether anything changed.
 async function collectLibrary() {
@@ -84,6 +84,7 @@ export async function backupLibrary() {
   try {
     const { blob, count, missing } = await buildBackup(await collectLibrary());
     const saved = await saveBinaryFile(`Book Companion backup ${dayKey()}.zip`, blob);
+    if (saved) saveSettings({ lastManualBackup: Date.now() });
     const note = missing.length ? ` (no PDF copy for: ${missing.join(", ")}; open it again to include it)` : "";
     toast(saved ? `Backup saved: ${count} book${count === 1 ? "" : "s"} and all your notes${note}.` : "Backup cancelled.", missing.length ? 8000 : 3000);
   } catch (e) {

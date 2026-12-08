@@ -57,3 +57,13 @@ export function guessLanguage(text) {
   const [best, second] = Object.entries(score).sort((x, y) => y[1] - x[1]);
   return best[1] >= words.length * 0.08 && best[1] >= second[1] * 1.5 ? best[0] : null;
 }
+
+// "0.10.0" is newer than "0.9.2".
+export function isNewer(a, b) {
+  const pa = String(a).replace(/^v/i, "").split(/[.-]/).map((x) => parseInt(x, 10) || 0);
+  const pb = String(b).replace(/^v/i, "").split(/[.-]/).map((x) => parseInt(x, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0);
+  }
+  return false;
+}

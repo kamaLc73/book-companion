@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fmtDuration, dayKey, displayName, winPath, checkUrl, fillQuery, safeName, textHash, guessLanguage } from "../resources/js/util.js";
+import { fmtDuration, dayKey, displayName, winPath, checkUrl, fillQuery, safeName, textHash, guessLanguage, isNewer } from "../resources/js/util.js";
 
 test("fmtDuration", () => {
   assert.equal(fmtDuration(42), "42s");
@@ -51,4 +51,12 @@ test("guessLanguage", () => {
   assert.equal(guessLanguage(fr), "fr");
   assert.equal(guessLanguage(ar), "ar");
   assert.equal(guessLanguage("too short"), null);
+});
+
+test("isNewer compares versions part by part", () => {
+  assert.equal(isNewer("0.2.0", "0.1.0"), true);
+  assert.equal(isNewer("v0.10.0", "0.9.2"), true);
+  assert.equal(isNewer("0.1.0", "0.1.0"), false);
+  assert.equal(isNewer("0.1", "0.1.0"), false);
+  assert.equal(isNewer("0.1.0", "1.0.0"), false);
 });

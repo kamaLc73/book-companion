@@ -413,6 +413,7 @@
       <button data-cmd="restore"><svg><use href="#i-restore"/></svg>Restore from backup…</button>
       <hr />
       <button data-cmd="shortcuts"><svg><use href="#i-keyboard"/></svg>Keyboard shortcuts<kbd>?</kbd></button>
+      <button data-cmd="welcome"><svg><use href="#i-book"/></svg>Welcome and tips</button>
       <button data-cmd="settings"><svg><use href="#i-settings"/></svg>Settings<kbd>,</kbd></button>
     </div>
   </div>
@@ -432,6 +433,7 @@
         <button type="button" data-section="voice"><svg><use href="#i-speak"/></svg>Read aloud</button>
         <button type="button" data-section="reading"><svg><use href="#i-book"/></svg>Reading</button>
         <button type="button" data-section="backup"><svg><use href="#i-backup"/></svg>Backup</button>
+        <button type="button" data-section="about"><svg><use href="#i-book"/></svg>About</button>
       </nav>
       <div class="dialog-body" tabindex="-1" autofocus>
 
@@ -456,7 +458,7 @@
             <label>API key <input name="libreKey" type="password" autocomplete="off" placeholder="Optional" /></label>
           </div>
         </div>
-        <p class="muted small-text">Only the text you look up is sent to the service.</p>
+        <p class="muted small-text">Translations, definitions and Wikipedia need the internet. Only the text you look up is sent.</p>
       </section>
 
       <section class="set-sec" data-section="answers" id="ai-settings">
@@ -503,7 +505,7 @@
           <label>Voice <select name="voice"></select></label>
           <label>Speed <span class="range-row"><input name="rate" type="range" min="0.6" max="1.8" step="0.1" /><output id="rate-val"></output></span></label>
         </div>
-        <p class="muted small-text">Languages without a Windows voice use an online voice.</p>
+        <p class="muted small-text">Windows voices work offline. Languages without a Windows voice (often Arabic) use an online voice, which needs the internet.</p>
       </section>
 
       <section class="set-sec" data-section="reading">
@@ -549,12 +551,56 @@
           </div>
           <p class="muted small-text" id="auto-backup-status"></p>
         </div>
+        <p class="muted small-text">If your library goes 2 weeks without a backup, the app reminds you.</p>
+      </section>
+
+      <section class="set-sec" data-section="about">
+        <h3>About</h3>
+        <div class="set-group">
+          <div class="field"><span>Version</span><b id="app-version"></b></div>
+          <label class="check desktop-only"><input type="checkbox" name="checkUpdates" /> Tell me when a new version is out</label>
+          <div class="test-row"><button type="button" data-cmd="checkUpdate" class="small">Check now</button><p id="update-status" class="small-text" aria-live="polite"></p></div>
+        </div>
+        <div class="set-group">
+          <div class="button-row">
+            <button type="button" data-cmd="welcome" class="small">Show the welcome screen</button>
+            <button type="button" data-cmd="shortcuts" class="small">Keyboard shortcuts</button>
+          </div>
+        </div>
+        <p class="muted small-text">The version check only asks GitHub for the newest release. Nothing about you or your books is sent.</p>
       </section>
 
       <p class="muted small-text settings-note">Changes are saved as you make them.</p>
       </div>
       </div>
     </form>
+  </dialog>
+
+  <!-- Welcome (first launch) -->
+  <dialog id="welcome-dialog">
+    <div class="dialog-head">
+      <h2>Welcome to Book Companion</h2>
+      <span class="spacer"></span>
+      <button class="icon" title="Close (Esc)" aria-label="Close" onclick="this.closest('dialog').close()"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <div class="dialog-body">
+      <p class="muted">A quiet reader for your PDF and EPUB books, with help for the words you don't know.</p>
+      <div class="wl-try">
+        <div class="wl-label">Try it</div>
+        <p id="wl-sample" lang="en">The lighthouse stood at the very end of the land, white and narrow against a sky the colour of slate.</p>
+        <div id="wl-result" class="wl-result muted" aria-live="polite"></div>
+      </div>
+      <ul class="wl-tips">
+        <li><b>Select text</b> to highlight it, translate it, ask about it or hear it.</li>
+        <li><b>Your words</b> are saved in the Words tab, ready to review.</li>
+        <li>Press <kbd>?</kbd> for keyboard shortcuts and <kbd>,</kbd> for Settings.</li>
+      </ul>
+    </div>
+    <div class="dialog-foot">
+      <span class="spacer"></span>
+      <button onclick="this.closest('dialog').close()">Later</button>
+      <button id="wl-open" class="primary">Open a book…</button>
+    </div>
   </dialog>
 
   <!-- Keyboard shortcuts -->

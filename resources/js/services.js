@@ -4,7 +4,10 @@ import { settings } from "./db.js";
 
 const TIMEOUT_MS = 12000;
 
+export const OFFLINE = "You're offline. Translations, definitions and Wikipedia need the internet.";
+
 async function getJSON(url, init = {}) {
+  if (navigator.onLine === false) throw new Error(OFFLINE);
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   try {
@@ -16,8 +19,11 @@ async function getJSON(url, init = {}) {
     }
     return await res.json();
   } catch (e) {
-    if (e.name === "AbortError") throw new Error("The service took too long to answer.");
-    if (e instanceof TypeError) throw new Error("No internet connection, or the service is unreachable.");
+    const host = new URL(url).hostname.replace(/^(api|www)\./, "");
+    if (e.name === "AbortError") throw new Error(`${host} took too long to answer. Check your internet connection and try again.`);
+    if (e instanceof TypeError) throw new Error(`Could not reach ${host}. Check your internet connection and try again.`);
+    if (e.status === 429) throw new Error(`${host} has had too many requests. Wait a minute and try again.`);
+    if (e.status >= 500) throw new Error(`${host} is not working right now (error ${e.status}). Try again later.`);
     throw e;
   } finally {
     clearTimeout(timer);

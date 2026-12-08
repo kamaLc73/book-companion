@@ -714,3 +714,19 @@ table.keys td:first-child { white-space: nowrap; width: 42%; }
 .tr-inline .tr-row { margin-top: 4px; }
 
 
+
+/* Welcome (first launch) */
+#welcome-dialog { width: min(520px, 94vw); }
+#welcome-dialog .dialog-head, #welcome-dialog .dialog-foot { display: flex; align-items: center; gap: 8px; }
+#welcome-dialog .dialog-head h2 { margin: 0; font-size: 17px; }
+#welcome-dialog .spacer { flex: 1; }
+#welcome-dialog .dialog-body { display: flex; flex-direction: column; gap: 14px; margin: 10px 0 16px; }
+.wl-try { border: 1px solid var(--border); border-radius: 6px; padding: 12px 14px; background: var(--bg); }
+.wl-label { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); margin-bottom: 6px; }
+#wl-sample { font: 17px/1.55 Georgia, serif; cursor: text; }
+.wl-result { min-height: 44px; margin-top: 10px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.wl-result button { margin-bottom: 2px; }
+.wl-word { font-size: 15px; }
+.wl-tips { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+#app-version { font-weight: 600; }
+#update-status { flex: 1; min-width: 0; }

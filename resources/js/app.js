@@ -25,6 +25,7 @@ import { askAboutSelection, openAsk, recapIfAway, resetAsk, showAskPane } from "
 import { markPageKnown } from "./words.js";
 import { checkScanned, hideOcrBar, loadOcr, openOcr, spawn } from "./ocr.js";
 import { autoBackup, backupLibrary, backupNow, chooseBackupFolder, offerRecovery, openBackupFolder, showAutoBackupStatus, waitForLibrary } from "./backup.js";
+import { checkForUpdate, checkForUpdateNow, openWelcome, remindBackup, showAbout, showWelcomeIfNew } from "./startup.js";
 
 // ---------------------------------------------------------------------------
 // Opening books
@@ -1461,6 +1462,8 @@ const COMMANDS = {
   backupFolder: () => chooseBackupFolder(),
   openBackupFolder: () => openBackupFolder(),
   backupNow: () => backupNow(),
+  welcome: () => openWelcome(),
+  checkUpdate: () => checkForUpdateNow(),
   saveHighlights: () => saveHighlightsToPdf(),
   epubLayout: () => switchEpubLayout(),
   pen: () => setPen(!pen.on),
@@ -1506,6 +1509,8 @@ function fillSettingsForm() {
   f.browser.value = settings.browser || "default";
   f.autoSaveWords.checked = settings.autoSaveWords !== false;
   f.recapOnReturn.checked = settings.recapOnReturn !== false;
+  f.checkUpdates.checked = settings.checkUpdates !== false;
+  showAbout();
   fillAiSettings(f);
   f.autoBackupKeep.value = String(settings.autoBackupKeep || 5);
   showRate();
@@ -1551,6 +1556,7 @@ function saveSettingsForm() {
     browser: f.browser.value,
     autoSaveWords: f.autoSaveWords.checked,
     recapOnReturn: f.recapOnReturn.checked,
+    checkUpdates: f.checkUpdates.checked,
     ...aiSettingsFromForm(f),
     autoBackupKeep: +f.autoBackupKeep.value || 5,
   });
@@ -1956,6 +1962,9 @@ const libraryOk = await waitForLibrary();
 if (libraryOk) await renderLibrary();
 const openedFromExplorer = libraryOk && (await startDesktopOpen());
 if (libraryOk && !openedFromExplorer) await offerRecovery();
+// First launch: a short welcome. Later: a reminder if the library goes 2 weeks without a backup.
+if (libraryOk && !openedFromExplorer) await showWelcomeIfNew();
+if (libraryOk) setTimeout(remindBackup, 60000);
 if (libraryOk && !openedFromExplorer && settings.lastBookId) {
   const last = await db.get("books", settings.lastBookId);
   if (last) await openBookById(last.id);
@@ -1966,6 +1975,8 @@ if (libraryOk && !openedFromExplorer && settings.lastBookId) {
 if (isDesktop()) {
   document.documentElement.classList.add("desktop");
   if (libraryOk) setTimeout(scanForBooks, 4000);
+  // New version on GitHub: checked a little after startup, at most once a day.
+  setTimeout(checkForUpdate, 30000);
   // Daily automatic backup: a little after startup, then checked every hour.
   if (libraryOk) {
     setTimeout(autoBackup, 20000);
