@@ -114,7 +114,7 @@ export async function remindBackup() {
 // New versions: the newest release on GitHub, checked once a day
 // ---------------------------------------------------------------------------
 const REPO = "kamaLc73/book-companion";
-export const VERSION = window.NL_APPVERSION || "0.1.0";
+export const VERSION = window.NL_APPVERSION || "0.2.0";
 
 
 async function latestRelease() {

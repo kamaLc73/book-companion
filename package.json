@@ -1,6 +1,6 @@
 {
   "name": "book-companion",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "scripts": {
     "setup": "node scripts/copy-vendor.mjs",
     "postinstall": "node scripts/copy-vendor.mjs && neu update",
